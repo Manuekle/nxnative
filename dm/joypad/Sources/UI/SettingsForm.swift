@@ -2,14 +2,6 @@ import SwiftUI
 
 struct SettingsForm: View {
     @Environment(AppModel.self) private var model
-    @AppStorage(SettingsKey.theme) private var themeID = PadTheme.defaultID
-    @AppStorage(SettingsKey.deadzone) private var deadzone = 0.12
-    @AppStorage(SettingsKey.floatingSticks) private var floatingSticks = false
-    @AppStorage(SettingsKey.pressHaptics) private var pressHaptics = true
-    @AppStorage(SettingsKey.motion) private var motion = true
-    @AppStorage(SettingsKey.rumble) private var rumble = true
-    @AppStorage(SettingsKey.rumbleStrength) private var rumbleStrength = 1.0
-    @AppStorage(SettingsKey.controlScale) private var controlScale = 1.0
     @AppStorage(SettingsKey.autoJoin) private var autoJoin = true
     @State private var forgetting: PairStore.Mac?
 
@@ -41,108 +33,26 @@ struct SettingsForm: View {
             } header: {
                 WiiSectionHeader("Paired Macs")
             } footer: {
-                Text("A paired Mac's games show up and are joined as soon as they open. A Mac pairs once, with the code its game shows under Controllers > Pair iPhone….")
+                Text("A paired Mac's games show up and are joined as soon as they open. A Mac pairs once, with the code its game shows: Controllers > Pair Phone…")
                     .foregroundStyle(Wii.muted)
             }
             .listRowBackground(Color.white)
 
             Section {
-                ForEach(PadTheme.all) { theme in
-                    Button {
-                        themeID = theme.id
-                    } label: {
-                        HStack(spacing: 12) {
-                            ThemeSwatch(theme: theme)
-                            Text(theme.name)
-                                .font(AppFont.wii(15))
-                                .foregroundStyle(Wii.textStrong)
-                            Spacer()
-                            if themeID == theme.id {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(Wii.blue)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            } header: {
-                WiiSectionHeader("Colors")
-            }
-            .listRowBackground(Color.white)
-
-            Section {
-                LabeledContent {
-                    Text(controlScale, format: .percent.precision(.fractionLength(0)))
-                        .monospacedDigit()
-                        .foregroundStyle(Wii.blueText)
+                NavigationLink {
+                    ProfileListView()
                 } label: {
-                    WiiRowLabel("Size")
+                    WiiRowLabel("Game profiles")
                 }
-                Slider(value: $controlScale, in: 0.8...1.25, step: 0.05)
             } header: {
-                WiiSectionHeader("Controller")
+                WiiSectionHeader("Games")
             } footer: {
-                Text("Smaller if your thumbs do not reach every control, larger for bigger hands. The controls stay at the lower corners, where the thumbs rest.")
+                Text("How to hold the phone, the keys, the colors and the vibration, for each game on its own. What follows is for the games without a choice of their own.")
                     .foregroundStyle(Wii.muted)
             }
             .listRowBackground(Color.white)
 
-            Section {
-                LabeledContent {
-                    Text(deadzone, format: .percent.precision(.fractionLength(0)))
-                        .monospacedDigit()
-                        .foregroundStyle(Wii.blueText)
-                } label: {
-                    WiiRowLabel("Dead zone")
-                }
-                Slider(value: $deadzone, in: 0...0.4, step: 0.01)
-                Toggle(isOn: $floatingSticks) { WiiRowLabel("Floating sticks") }
-            } header: {
-                WiiSectionHeader("Sticks")
-            } footer: {
-                Text("A floating stick starts where your thumb lands. Tap a stick to click it; tap it, then touch it again and hold to keep it clicked.")
-                    .foregroundStyle(Wii.muted)
-            }
-            .listRowBackground(Color.white)
-
-            Section {
-                Toggle(isOn: $pressHaptics) { WiiRowLabel("Vibrate on press") }
-                Toggle(isOn: $rumble) { WiiRowLabel("Game rumble") }
-                if rumble {
-                    LabeledContent {
-                        Text(rumbleStrength, format: .percent.precision(.fractionLength(0)))
-                            .monospacedDigit()
-                            .foregroundStyle(Wii.blueText)
-                    } label: {
-                        WiiRowLabel("Rumble strength")
-                    }
-                    Slider(value: $rumbleStrength, in: 0.1...1, step: 0.05)
-                    HStack {
-                        Spacer()
-                        Button("Test rumble") {
-                            model.setRumble(enabled: rumble, strength: rumbleStrength)
-                            model.testRumble()
-                        }
-                        .buttonStyle(WiiButtonStyle(compact: true))
-                        Spacer()
-                    }
-                }
-            } header: {
-                WiiSectionHeader("Feedback")
-            }
-            .listRowBackground(Color.white)
-
-            Section {
-                Toggle(isOn: $motion) { WiiRowLabel("Send the phone's gyro") }
-            } header: {
-                WiiSectionHeader("Motion")
-            } footer: {
-                Text("The game reads the phone's movement as the Joy-Cons' motion sensors: aiming, tilting, shaking.")
-                    .foregroundStyle(Wii.muted)
-            }
-            .listRowBackground(Color.white)
+            ControllerSections(scope: .general)
 
             Section {
                 LabeledContent {
@@ -174,7 +84,7 @@ struct SettingsForm: View {
                 forgetting = nil
             }
         } message: {
-            Text("This iPhone stops joining its games until it is paired again with a new code.")
+            Text("This phone stops joining its games until it is paired again with a new code.")
         }
     }
 }
@@ -198,7 +108,7 @@ struct ThemeSwatch: View {
 struct MenuSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(SettingsKey.mode) private var storedMode = PadMode.pair
+    @State private var editing: PadMode?
 
     var body: some View {
         NavigationStack {
@@ -214,6 +124,13 @@ struct MenuSheet: View {
                             Text(model.gameTitle).foregroundStyle(Wii.muted)
                         } label: {
                             WiiRowLabel("Game")
+                        }
+                    }
+                    if let players = model.playersText {
+                        LabeledContent {
+                            Text(players).foregroundStyle(model.info?.use == .unused ? Wii.red : Wii.muted).multilineTextAlignment(.trailing)
+                        } label: {
+                            WiiRowLabel("Players")
                         }
                     }
                     if let ms = model.latencyMs {
@@ -260,15 +177,29 @@ struct MenuSheet: View {
                 }
 
                 Section {
-                    Picker("Mode", selection: Binding(get: { model.mode }, set: { mode in
-                        storedMode = mode
-                        model.setMode(mode)
-                    })) {
+                    Picker("Mode", selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
                         ForEach(PadMode.allCases) { mode in
                             Text(mode.title).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
+                    if model.scope != .general {
+                        Button {
+                            editing = model.mode   // stays, even when the game asks for other controllers meanwhile
+                        } label: {
+                            WiiRowLabel("Move, resize and change the keys…")
+                        }
+                        NavigationLink {
+                            GameProfileView(scope: model.scope, playing: true)
+                        } label: {
+                            WiiRowLabel("This game's profile")
+                        }
+                    }
+                    NavigationLink {
+                        MotionTestView(scope: model.scope)
+                    } label: {
+                        WiiRowLabel("Test motion and vibration")
+                    }
                     NavigationLink {
                         SettingsForm()
                     } label: {
@@ -276,6 +207,8 @@ struct MenuSheet: View {
                     }
                 } header: {
                     WiiSectionHeader("Controller")
+                } footer: {
+                    if let tip = model.builtIn?.tip { Text(verbatim: tip).foregroundStyle(Wii.muted) }
                 }
                 .listRowBackground(Color.white)
 
@@ -300,6 +233,9 @@ struct MenuSheet: View {
             }
             .wiiForm()
             .navigationBarTitleDisplayMode(.inline)
+            .fullScreenCover(item: $editing) {
+                LayoutEditor(scope: model.scope, mode: $0)
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

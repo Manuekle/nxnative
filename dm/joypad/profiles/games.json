@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "about": "NX Pad's built-in game profiles, bundled by the iPhone and the Android app alike (dm/joypad/README.md, Game profiles). A player's own changes are kept on the phone, on top of these.",
+  "games": [
+    {
+      "id": "0100152000022000",
+      "title": "Mario Kart 8 Deluxe",
+      "players": 4,
+      "mode": "right",
+      "tip": "Held sideways like a wheel: steer with the stick, or tilt with tilt controls on in the game. Auto keeps Go held, so the thumb is free to drift.",
+      "rumble": { "steady": 0.45, "hits": 1.0 },
+      "labels": {
+        "pair": { "a": "Go", "b": "Brake", "x": "Look back", "l": "Item", "zl": "Item", "r": "Drift", "zr": "Drift" },
+        "left": { "down": "Go", "left": "Brake", "right": "Look back", "leftSL": "Item", "leftSR": "Drift" },
+        "right": { "x": "Go", "a": "Brake", "y": "Look back", "rightSL": "Item", "rightSR": "Drift" }
+      },
+      "extras": {
+        "pair": [ { "id": "auto", "sends": "a", "label": "Auto", "latch": true, "side": "right", "x": 158, "up": 244 } ],
+        "left": [ { "id": "auto", "sends": "down", "label": "Auto", "latch": true, "side": "right", "x": 236, "up": 110 } ],
+        "right": [ { "id": "auto", "sends": "x", "label": "Auto", "latch": true, "side": "left", "x": 226, "up": 110 } ]
+      }
+    },
+    {
+      "id": "010019401051C000",
+      "title": "Mario Strikers: Battle League",
+      "players": 8,
+      "mode": "pair",
+      "tip": "Hold A to charge a shot. Shake dodges, as shaking the phone does.",
+      "rumble": { "steady": 0.8, "hits": 1.0 },
+      "labels": {
+        "pair": { "a": "Shoot", "b": "Pass", "y": "Tackle", "x": "Item", "zr": "Dash", "zl": "Lob", "l": "Switch" }
+      },
+      "extras": {
+        "pair": [ { "id": "shake", "shake": true, "label": "Dodge", "side": "right", "x": 158, "up": 244 } ]
+      }
+    },
+    {
+      "id": "01006A800016E000",
+      "title": "Super Smash Bros. Ultimate",
+      "players": 8,
+      "mode": "pair",
+      "tip": "The names are the game's own defaults; change them here if you change the controls in the game.",
+      "rumble": { "steady": 0.9, "hits": 1.0 },
+      "labels": {
+        "pair": { "a": "Attack", "b": "Special", "x": "Jump", "y": "Jump", "l": "Grab", "r": "Grab", "zl": "Shield", "zr": "Shield" }
+      }
+    },
+    {
+      "id": "0100FD8022DAA000",
+      "title": "Super Mario Galaxy 2",
+      "players": 2,
+      "mode": "pair",
+      "tip": "One player, or two with Co-Star. Spin is on X, Y and the Spin key, and on shaking the phone.",
+      "rumble": { "steady": 0.9, "hits": 1.0 },
+      "labels": {
+        "pair": { "a": "Jump", "b": "Jump", "x": "Spin", "y": "Spin", "zl": "Crouch", "zr": "Star Bits", "l": "Camera" },
+        "left": { "leftSL": "Crouch", "leftSR": "Star Bits" },
+        "right": { "rightSL": "Crouch", "rightSR": "Star Bits" }
+      },
+      "extras": {
+        "pair": [ { "id": "shake", "shake": true, "label": "Spin", "side": "right", "x": 158, "up": 244 } ]
+      }
+    },
+    {
+      "id": "0100D2F00D5C0000",
+      "title": "Nintendo Switch Sports",
+      "players": 4,
+      "mode": "pair",
+      "tip": "Menus, soccer and Twin Swords take a pair; the other sports take one Joy-Con. Hold the phone firmly when you swing.",
+      "rumble": { "steady": 1.0, "hits": 1.0 }
+    }
+  ]
+}

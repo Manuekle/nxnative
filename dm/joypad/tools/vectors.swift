@@ -1,0 +1,236 @@
+// Writes dm/joypad/profiles/vectors.json: what the iPhone app's layout, profiles, key mapping, rumble mixing, stick turning
+// and wire format give for fixed inputs. The Android app's unit tests (dm/joypad-android, ParityTest.kt) hold the Kotlin
+// code to the same numbers, so the two apps stay one controller. Run dm/joypad/tools/vectors.sh after a change to any of them.
+import CoreGraphics
+import Foundation
+import SwiftUI
+
+typealias Json = [String: Any]
+
+func r(_ v: CGFloat) -> Double { (Double(v) * 1000).rounded() / 1000 }
+func r(_ v: Double) -> Double { (v * 1_000_000).rounded() / 1_000_000 }
+
+func name(_ key: PadKey) -> String {
+    switch key {
+    case .button(let b): return b.rawValue
+    case .extra(let id): return "extra." + id
+    }
+}
+
+func describe(_ c: Control) -> Json {
+    var out: Json = ["id": c.id, "x": r(c.center.x), "y": r(c.center.y), "w": r(c.halfSize.width), "h": r(c.halfSize.height), "hidden": c.hidden]
+    func cap(_ k: KeyCap) -> Json { ["caption": k.caption ?? "", "latch": k.latch, "turbo": k.turbo, "second": k.second ?? ""] }
+    switch c.kind {
+    case .key(let key, _, let face):
+        out["keys"] = [name(key)]
+        out["caps"] = [cap(face)]
+    case .cluster(let cluster):
+        out["keys"] = cluster.keys.map(\.rawValue)
+        out["caps"] = cluster.caps.map(cap)
+    default: break
+    }
+    return out
+}
+
+let builtIn = BuiltInProfile.load(try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+var out: Json = ["about": "Written by dm/joypad/tools/vectors.sh from the iPhone app's code; checked by the Android app's ParityTest.kt."]
+
+// Layouts: an iPhone SE, 17 and Pro Max, and a wide Android phone; every mode; plain, with each game's profile, and changed by a player
+let screens: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [(667, 375, 0, 0, 0), (874, 402, 62, 62, 20), (956, 440, 62, 62, 20), (915, 412, 32, 0, 24)]
+var player = GameProfile()
+player.layout["pair"] = ["cluster.face": ControlTweak(dx: -20, dy: 10, scale: 1.2), "key.capture": ControlTweak(hidden: true),
+                         "stick.left": ControlTweak(dx: -900, dy: 900, scale: 0.8), "action.menu": ControlTweak(hidden: true)]
+player.buttons["pair"] = ["a": ButtonTweak(sends: "b"), "l": ButtonTweak(label: "Map"), "zr": ButtonTweak(latch: true)]
+player.layout["right"] = ["key.rightSR": ControlTweak(dx: 0, dy: 12, scale: 1.1), "extra.auto": ControlTweak(dx: 30, dy: 0, scale: 1.3)]
+player.buttons["pair"]!["x"] = ButtonTweak(turbo: true, also: ["y", "leftSL"])
+player.extras["right"] = [ExtraKey(id: "auto", sends: "a", latch: true, turbo: true, side: "right", x: 236, up: 220),
+                          ExtraKey(id: "both", sends: "rightSL", also: ["rightSR", "l"], side: "left", x: 200, up: 100)]
+player.touchScreen = ["pair": true, "left": true]
+player.layout["pair"]!["touchscreen"] = ControlTweak(dx: 12, dy: -30, scale: 0.9)
+player.gyro = ["pair": GyroStick(style: .aim, right: true, sensitivity: 1.5, flipY: true, hold: "zl"), "right": GyroStick()]
+player.buttons["pair"]!["minus"] = ButtonTweak(also: ["zl"], shift: true)
+player.buttons["pair"]!["b"] = ButtonTweak(second: "plus")
+player.buttons["pair"]!["y"] = ButtonTweak(label: "Hop", turbo: true, second: "none")
+player.buttons["left"] = ["zl": ButtonTweak(latch: true, shift: true), "l": ButtonTweak(second: "zr")]
+player.extras["right"]!.append(ExtraKey(id: "fn", shift: true, side: "left", x: 150, up: 60))
+player.extras["right"]![0].second = "b"
+player.sticks = ["pair": ["left": StickRule(up: "a", full: "b", reach: 0.6, keep: true), "right": StickRule(axis: .x)], "right": ["right": StickRule(left: "zr", four: true)]]
+player.camera = ["pair": CameraArea(sensitivity: 1.6, flipY: true), "right": CameraArea()]
+player.layout["pair"]!["camera"] = ControlTweak(dx: 70, dy: 6, scale: 0.8)
+player.scale = 1.15
+player.deadzone = 0.2
+player.steady = 0.3
+var layouts: [Json] = []
+for (w, h, leading, trailing, bottom) in screens {
+    for mode in PadMode.allCases {
+        for (label, game, mine) in [("plain", nil, nil), ("mk8", "0100152000022000", nil), ("mk8 mine", "0100152000022000", player)] as [(String, String?, GameProfile?)] {
+            let s = PadSettings.resolve(general: PadSettings(), builtIn: game.flatMap { BuiltInProfile.named($0, in: builtIn) }, player: mine)
+            for editing in [false, true] where !editing || label == "mk8 mine" {
+                let layout = PadLayout.make(mode: mode, size: CGSize(width: w, height: h), insets: EdgeInsets(top: 0, leading: leading, bottom: bottom, trailing: trailing),
+                                            scale: CGFloat(s.scale), switcher: label == "plain", custom: s.custom(mode), editing: editing)
+                var hits: [Json] = []
+                for px in stride(from: CGFloat(20), to: w, by: 47) {
+                    for py in stride(from: CGFloat(15), to: h, by: 41) {
+                        let p = CGPoint(x: px, y: py)
+                        let keys = layout.keys(at: p, holding: []).map(name).sorted()
+                        let c = layout.control(at: p)?.id ?? ""
+                        if !keys.isEmpty || !c.isEmpty { hits.append(["x": r(px), "y": r(py), "keys": keys, "control": c]) }
+                    }
+                }
+                layouts.append(["profile": label, "mode": mode.rawValue, "editing": editing, "width": r(w), "height": r(h), "leading": r(leading), "trailing": r(trailing),
+                                "bottom": r(bottom), "unit": r(layout.unit), "status": [r(layout.statusCenter.x), r(layout.statusCenter.y), r(layout.statusWidth)],
+                                "lights": [r(layout.lightsCenter.x), r(layout.lightsCenter.y)],
+                                "bodies": layout.bodies.map { [r($0.rect.minX), r($0.rect.minY), r($0.rect.width), r($0.rect.height), r($0.rail.minX), r($0.rail.width),
+                                                               r($0.radii.topLeading), r($0.radii.bottomLeading), r($0.radii.bottomTrailing), r($0.radii.topTrailing)] },
+                                "free": layout.freePlace().map { [$0.side == "left" ? 0 : 1, $0.x, $0.up] } ?? [],
+                                "controls": layout.controls.map(describe), "hits": hits])
+            }
+        }
+    }
+}
+out["layouts"] = layouts
+out["player"] = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(player))
+
+// Profiles
+out["resolved"] = builtIn.map { g -> Json in
+    let s = PadSettings.resolve(general: PadSettings(), builtIn: g, player: nil)
+    return ["id": g.id, "mode": s.mode.rawValue, "steady": s.tuning.steady, "hits": s.tuning.hits, "players": g.players ?? 0]
+}
+out["following"] = [UInt32(0), 0x1f, 0x7, 0x3, 0x6, 0x1a, 0x3f, 0x8, 0x10, 0x20, 0x2].flatMap { styles in
+    PadMode.allCases.map { ["styles": Int(styles), "preferred": $0.rawValue, "mode": PadMode.following($0, styles: styles).rawValue] as Json }
+}
+
+// Key mapping: a script of pressed sets on Mario Kart's sideways Joy-Con and on the player's pair
+// (0.03 s from one step to the next: the turbo keys beat meanwhile)
+func script(_ mode: PadMode, _ mine: GameProfile?, _ steps: [[String]]) -> Json {
+    let s = PadSettings.resolve(general: PadSettings(), builtIn: BuiltInProfile.named("0100152000022000", in: builtIn), player: mine)
+    var custom = s.custom(mode)
+    custom.extras.append(ExtraKey(id: "s", shake: true, side: "left", x: 0, up: 0))
+    var m = KeyMapper()
+    m.configure(custom, mode: mode)
+    return ["mode": mode.rawValue, "mine": mine != nil, "steps": steps.enumerated().map { i, keys -> Json in
+        let time = 100 + 0.03 * Double(i)
+        let o = m.map(Set(keys.map { $0.hasPrefix("extra.") ? PadKey.extra(String($0.dropFirst(6))) : .button(PadButton(rawValue: $0)!) }), time: time)
+        return ["keys": keys, "time": time, "shown": o.shown.map(name).sorted(), "buttons": o.buttons.map(\.rawValue).sorted(),
+                "held": o.held.map(\.rawValue).sorted(), "beats": o.beats, "shake": o.shake, "shifted": o.shifted]
+    }]
+}
+out["mapping"] = [script(.right, nil, [["x"], [], ["extra.auto"], ["extra.auto", "rightSR"], ["rightSR"], [], ["extra.auto"], ["extra.auto", "x"], [], ["extra.s"], []]),
+                  script(.pair, player, [["a"], ["a", "b"], ["zr"], [], ["l", "zr"], ["l"], []]),
+                  script(.pair, player, [["x"], ["x"], ["x", "b"], ["x"], ["x", "y"], ["x"], [], ["x"], ["x"]]),
+                  script(.right, player, [["extra.auto"], [], [], [], ["extra.both"], [], ["extra.auto"], [], ["extra.both"]]),
+                  script(.pair, player, [["b"], ["b", "minus"], ["minus"], ["minus", "y"], ["minus", "y", "a"], ["y"], []]),
+                  script(.left, player, [["zl"], [], ["l"], ["l", "zl"], ["l"], []]),
+                  script(.right, player, [["extra.fn"], ["extra.fn", "extra.auto"], ["extra.auto"], [], ["extra.s", "extra.fn"], []])]
+
+// What a stick does besides tilting: every way and how far, y up
+var tilts: [CGVector] = [.zero]
+for degrees in stride(from: 0.0, to: 360, by: 20) {
+    let a = degrees * Double.pi / 180
+    for far in [0.15, 0.5, 0.97] { tilts.append(CGVector(dx: far * cos(a), dy: far * sin(a))) }
+}
+let rules: [(StickRule, PadMode)] = [(StickRule(), .pair), (StickRule(axis: .x), .pair), (StickRule(axis: .y, full: "ls"), .left), (StickRule(up: "zr"), .right),
+                                     (StickRule(up: "up", down: "down", left: "left", right: "right"), .pair),
+                                     (StickRule(up: "x", down: "b", left: "y", right: "a", full: "zr", four: true, reach: 0.7), .right),
+                                     (StickRule(left: "a", four: true, reach: 0.05), .left)]
+out["stickRules"] = rules.map { rule, mode -> Json in
+    ["rule": try! JSONSerialization.jsonObject(with: JSONEncoder().encode(rule)), "mode": mode.rawValue, "out": tilts.map { v -> Json in
+        let (stick, buttons) = rule.apply(v, mode: mode)
+        return ["x": r(Double(stick.dx)), "y": r(Double(stick.dy)), "buttons": buttons.map(\.rawValue).sorted()]
+    }]
+}
+out["tilts"] = tilts.map { [Double($0.dx), Double($0.dy)] }
+
+// Rumble: a rise, an engine, bumps on it, frames that come apart, silence
+var frames: [(Double, Vibration, Vibration)] = []
+var t = 0.0
+func buzz(_ seconds: Double, step: Double = 0.015, _ f: (Double) -> (Float, Float, Float, Float)) {
+    let start = t
+    while t < start + seconds {
+        let (al, fl, ah, fh) = f(t - start)
+        frames.append((t, Vibration(ampLow: al, freqLow: fl, ampHigh: ah, freqHigh: fh), Vibration(ampLow: al * 0.5, freqLow: 90, ampHigh: ah * 1.5, freqHigh: 640)))
+        t += step
+    }
+}
+buzz(0.6) { _ in (0.3, 60, 0, 320) }
+buzz(0.09) { _ in (0.8, 160, 0.6, 500) }
+buzz(0.6) { _ in (0.3, 60, 0.05, 320) }
+buzz(0.5, step: 0.1) { _ in (0.4, 120, 0.1, 320) }
+buzz(0.06) { _ in (0, 160, 0, 320) }
+buzz(0.1) { x in (Float(x) * 4, 200, .nan, 0) }
+out["rumble"] = [(PadMode.pair, 1.0, 1.0, 1.0), (.left, 0.45, 1.0, 0.8), (.right, 0.0, 0.5, 1.0)].map { mode, steady, hits, strength -> Json in
+    var m = RumbleMixer()
+    m.tuning = RumbleTuning(steady: steady, hits: hits)
+    m.strength = strength
+    return ["mode": mode.rawValue, "steady": steady, "hits": hits, "strength": strength, "out": frames.map { f -> [Double] in
+        let o = m.mix([f.1, f.2], mode: mode, time: f.0)
+        return [r(o.low), r(o.high), r(o.lowSharpness), r(o.highSharpness), r(o.hit), r(o.hitSharpness)]
+    }]
+}
+func finite(_ v: Float) -> Double { v.isFinite ? Double(v) : -1 }   // -1: not a number
+out["rumbleFrames"] = frames.map { [r($0.0)] + [$0.1, $0.2].flatMap { [finite($0.ampLow), finite($0.freqLow), finite($0.ampHigh), finite($0.freqHigh)] } }
+
+// Shake and motion frames
+out["shake"] = stride(from: 0.0, to: 0.6, by: 0.01).map { x -> [Double] in
+    var s = Shaker()
+    s.set(true, time: 0)
+    if x >= 0.2 { s.set(false, time: 0.2) }
+    let o = s.offset(time: x)
+    return [r(x), r(Double(o.acc)), r(Double(o.rot))]
+}
+out["motion"] = PadMode.allCases.flatMap { mode in
+    [true, false].map { right -> Json in
+        let v = MotionFrame.pictureToJoyCon(MotionFrame.phoneToPicture(SIMD3(1, 2, 3), landscapeRight: right), mode)
+        return ["mode": mode.rawValue, "landscapeRight": right, "out": [Double(v.x), Double(v.y), Double(v.z)]]
+    }
+}
+
+// The phone as a stick: held level, turned both ways, leaning back, flat and past upside down; still and sweeping
+let gravities: [SIMD3<Float>] = [SIMD3(0, -1, 0), SIMD3(0.5, -0.8, -0.2), SIMD3(-0.2, -0.6, -0.7), SIMD3(0.04, -0.9, -0.4), SIMD3(0.1, -0.1, -0.99), SIMD3(-0.3, 0.9, 0.1)]
+let rates: [SIMD3<Float>] = [SIMD3(0, 0, 0), SIMD3(0.5, -1.2, 0.3), SIMD3(-4, 6, 1), SIMD3(0.02, 0.05, -2)]
+let gyros: [(GyroStick, Double)] = [(GyroStick(), 0), (GyroStick(sensitivity: 2.5, flipX: true), 20), (GyroStick(sensitivity: 0.5), -170),
+                                   (GyroStick(style: .aim), 0), (GyroStick(style: .aim, sensitivity: 3, flipY: true), 0)]
+out["gyro"] = gyros.map { rule, center -> Json in
+    ["rule": try! JSONSerialization.jsonObject(with: JSONEncoder().encode(rule)), "center": center, "out": gravities.flatMap { g in
+        rates.map { w -> [Double] in
+            let v = GyroMath.tilt(rule, gravity: g, rate: w, center: center)
+            let sum = GyroMath.add(v, CGVector(dx: 0.6, dy: -0.7))
+            return [r(Double(v.dx)), r(Double(v.dy)), r(Double(sum.dx)), r(Double(sum.dy))]
+        }
+    }]
+}
+out["gyroIn"] = ["gravity": gravities.map { [Double($0.x), Double($0.y), Double($0.z)] }, "rate": rates.map { [Double($0.x), Double($0.y), Double($0.z)] }]
+let points = [TouchPoint(id: 0, x: 0.5, y: 0.25), TouchPoint(id: 3, x: -0.1, y: 1.2), TouchPoint(id: 9, x: 0.123, y: 0.999)]
+
+// Wire and pairing
+func hex(_ d: Data) -> String { d.map { String(format: "%02x", $0) }.joined() }
+let nonce = Data(0..<16), hostNonce = Data(16..<32), challenge = Data(32..<48)
+let host: UInt64 = 0x0102_0304_0506_0708, client: UInt64 = 0x1122_3344_5566_7788
+let secret = Data("123456".utf8)
+let key = PairCrypto.key(secret: secret, host: host, client: client, phoneNonce: nonce, hostNonce: hostNonce)
+let auth = PairCrypto.helloAuth(key: key, host: host, client: client, challenge: challenge, sides: 3)
+var snap = PadSnapshot()
+snap.leftButtons = 0x1234
+snap.rightButtons = 0x0800_0001
+snap.leftStick = StickValue(CGVector(dx: 0.5, dy: -1))
+snap.rightStick = StickValue(CGVector(dx: -0.25, dy: 2))
+snap.extras = 2
+let samples = [MotionSample(timeNs: 900_000, acc: SIMD3(0, 0.5, -1), rot: SIMD3(1, -2, 3))]
+out["wire"] = [
+    "key": hex(key), "proof": hex(PairCrypto.proof(secret: secret, host: host, client: client, nonce: nonce)),
+    "confirm": hex(PairCrypto.confirm(key: key, host: host, client: client)), "auth": hex(auth),
+    "hello": hex(Wire.hello(seq: 7, clientID: client, sides: 3, features: [.motion, .rumble], name: "Phone é", auth: auth)),
+    "pair": hex(Wire.pair(seq: 8, clientID: client, method: .code, nonce: nonce, proof: PairCrypto.proof(secret: secret, host: host, client: client, nonce: nonce), name: "Phone")),
+    "input": hex(Wire.input(seq: 9, nowNs: 1_000_000, sides: 3, snapshot: snap, motion: samples)),
+    "touch": hex(Wire.touch(seq: 12, points)), "lifted": hex(Wire.touch(seq: 13, [])),
+    "ping": hex(Wire.ping(seq: 10, nowNs: 123_456_789)), "bye": hex(Wire.bye(seq: 11)),
+] as Json
+out["sticks"] = PadMode.allCases.map { mode -> Json in
+    let s = PadSnapshot(buttons: [.a, .leftSL, .home, .zl], leftStick: CGVector(dx: 0.5, dy: 0.25), rightStick: CGVector(dx: -0.75, dy: 1), mode: mode)
+    return ["mode": mode.rawValue, "left": [Int(s.leftStick.x), Int(s.leftStick.y)], "right": [Int(s.rightStick.x), Int(s.rightStick.y)],
+            "leftButtons": Int(s.leftButtons), "rightButtons": Int(s.rightButtons), "extras": Int(s.extras)]
+}
+
+let data = try! JSONSerialization.data(withJSONObject: out, options: [.sortedKeys])
+try! (String(decoding: data, as: UTF8.self) + "\n").write(toFile: CommandLine.arguments[2], atomically: true, encoding: .utf8)
+print("\(CommandLine.arguments[2]): \(layouts.count) layouts, \(data.count / 1024) KB")

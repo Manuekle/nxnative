@@ -325,7 +325,7 @@ On both Mac and iPhone/iPad, **User** picks which local user plays when the game
 
 ### Phone controllers
 
-**When an iPhone is paired** by default: an iPhone running the NX Pad app ([dm/joypad](../dm/joypad/README.md)) plays as Joy-Cons over Wi-Fi once it is paired with this Mac (Controllers > Pair iPhone… during a game; [Phone controllers](playing.md#phone-controllers-mac)), and the game listens for it only while some phone is paired, so a Mac that never paired one opens nothing on the network. **Always** listens in every case; **Off** never by itself (Pair iPhone… still listens for that run). macOS may ask once whether the app may find devices on the local network. In an `env.txt`: `DM_NXPAD=auto`, `1` or `0`.
+**When a phone is paired** by default: a phone running the NX Pad app ([iPhone](../dm/joypad/README.md), [Android](../dm/joypad-android/README.md)) plays as Joy-Cons over Wi-Fi once it is paired with this Mac (Controllers > Pair Phone… during a game; [Phone controllers](playing.md#phone-controllers-mac)), and the game listens for it only while some phone is paired, so a Mac that never paired one opens nothing on the network. **Always** listens in every case; **Off** never by itself (Pair Phone… still listens for that run). macOS may ask once whether the app may find devices on the local network. In an `env.txt`: `DM_NXPAD=auto`, `1` or `0`.
 
 ### Cloud saves folder
 

@@ -1,0 +1,103 @@
+package io.github.nxnative.pad.model
+
+/** Which Joy-Con a control or a button belongs to. */
+enum class Side(
+    /** Its name in a profile (Profiles.kt, `sticks`). */
+    val id: String,
+) { LEFT("left"), RIGHT("right") }
+
+/** How the phone is held: both Joy-Cons at once, or one of them on its own, sideways. */
+enum class PadMode(val id: String, val title: String, val holdTitle: String) {
+    PAIR("pair", "Pair", "Pair"),
+    LEFT("left", "Left Joy-Con", "Left Joy-Con"),
+    RIGHT("right", "Right Joy-Con", "Right Joy-Con");
+
+    /** The Joy-Cons this mode stands for, as the host's dm_joy_attach counts them: bit 0 the left one, bit 1 the right one. */
+    val sides: Int get() = when (this) { PAIR -> 0b11; LEFT -> 0b01; RIGHT -> 0b10 }
+
+    /** Whether the Joy-Con(s) of this mode have the button. */
+    fun has(button: PadButton) = when (this) {
+        PAIR -> true
+        LEFT -> button.side == Side.LEFT
+        RIGHT -> button.side == Side.RIGHT
+    }
+
+    /**
+     * Which controllers a game takes, as nn::hid::NpadStyleTag bits: 0 Pro Controller, 1 Handheld, 2 a Joy-Con pair, 3 a left
+     * Joy-Con alone, 4 a right one alone. The host gives a pair as either of the first and the third.
+     */
+    fun fits(styles: Long) = when (this) {
+        PAIR -> styles and 0b00101L != 0L
+        LEFT -> styles and 0b01000L != 0L
+        RIGHT -> styles and 0b10000L != 0L
+    }
+
+    companion object {
+        fun of(id: String?): PadMode? = entries.firstOrNull { it.id == id }
+
+        /** How to hold the phone for a game that takes [styles] now (0: not known): as preferred while that fits. */
+        fun following(preferred: PadMode, styles: Long): PadMode {
+            if (styles == 0L || preferred.fits(styles)) return preferred
+            return listOf(PAIR, RIGHT, LEFT).firstOrNull { it.fits(styles) } ?: preferred
+        }
+    }
+}
+
+/**
+ * A Joy-Con (Switch 1) button. Each one belongs to one Joy-Con, the way the hardware reports it. [bit] is the
+ * nn::hid::NpadButton bit (dm/host/dm_input.h, DM_BTN_*); Home and Capture are not NpadButtons, and have [extra] instead.
+ */
+enum class PadButton(val id: String, val side: Side, val label: String, val bit: Int? = null, val extra: Int? = null) {
+    A("a", Side.RIGHT, "A", 0), B("b", Side.RIGHT, "B", 1), X("x", Side.RIGHT, "X", 2), Y("y", Side.RIGHT, "Y", 3),
+    LS("ls", Side.LEFT, "Left stick", 4), RS("rs", Side.RIGHT, "Right stick", 5),
+    L("l", Side.LEFT, "L", 6), R("r", Side.RIGHT, "R", 7), ZL("zl", Side.LEFT, "ZL", 8), ZR("zr", Side.RIGHT, "ZR", 9),
+    PLUS("plus", Side.RIGHT, "+", 10), MINUS("minus", Side.LEFT, "−", 11),
+    LEFT("left", Side.LEFT, "Left", 12), UP("up", Side.LEFT, "Up", 13), RIGHT("right", Side.LEFT, "Right", 14), DOWN("down", Side.LEFT, "Down", 15),
+    LEFT_SL("leftSL", Side.LEFT, "SL (left)", 24), LEFT_SR("leftSR", Side.LEFT, "SR (left)", 25),
+    RIGHT_SL("rightSL", Side.RIGHT, "SL (right)", 26), RIGHT_SR("rightSR", Side.RIGHT, "SR (right)", 27),
+    HOME("home", Side.RIGHT, "Home", extra = 0), CAPTURE("capture", Side.LEFT, "Capture", extra = 1);
+
+    companion object {
+        fun of(id: String?): PadButton? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/** A key on the screen: one of the Joy-Con's, or one added to it (Profiles.kt, ExtraKey). */
+sealed interface PadKey {
+    data class Button(val button: PadButton) : PadKey
+    data class Extra(val id: String) : PadKey
+}
+
+data class Vec2(val x: Float = 0f, val y: Float = 0f) {
+    companion object { val ZERO = Vec2() }
+}
+
+data class Vec3(val x: Float = 0f, val y: Float = 0f, val z: Float = 0f) {
+    operator fun plus(o: Vec3) = Vec3(x + o.x, y + o.y, z + o.z)
+}
+
+/**
+ * What the fingers on the screen hold right now, in the frame of the picture the phone draws: sticks run from -1 to 1 with y
+ * up. In a single-Joy-Con mode that frame is the sideways Joy-Con's.
+ */
+data class InputFrame(
+    val keys: Set<PadKey> = emptySet(), val leftStick: Vec2 = Vec2.ZERO, val rightStick: Vec2 = Vec2.ZERO,
+    /** The fingers on the touch screen area, if the layout has it. */
+    val touches: List<TouchPoint> = emptyList(),
+    /** A shift key is held: the keys that have a second function do that now. */
+    val shifted: Boolean = false,
+) {
+    operator fun get(side: Side) = if (side == Side.LEFT) leftStick else rightStick
+    fun with(side: Side, stick: Vec2) = if (side == Side.LEFT) copy(leftStick = stick) else copy(rightStick = stick)
+}
+
+/** A finger on the Switch's touch screen: its slot, and its place in 65536ths of the screen's width and height from the top left. */
+data class TouchPoint(val id: Int, val x: Int, val y: Int) {
+    companion object {
+        /** [x] and [y] run from 0 to 1 over the area; a finger that slides off its edge stays on the screen's. */
+        fun of(id: Int, x: Double, y: Double): TouchPoint {
+            fun whole(v: Double) = (v * 65536).coerceIn(0.0, 65535.0).toInt()
+            return TouchPoint(id, whole(x), whole(y))
+        }
+    }
+}

@@ -1,7 +1,7 @@
 import SwiftUI
 import VisionKit
 
-/// Pairing with a Mac, once: the Mac's game shows a QR code and six digits (Controllers > Pair iPhone…); the phone scans the
+/// Pairing with a Mac, once: the Mac's game shows a QR code and six digits (Controllers > Pair Phone…); the phone scans the
 /// one or types the other. After that it joins every game on that Mac by itself.
 struct PairView: View {
     @Environment(AppModel.self) private var model
@@ -87,7 +87,7 @@ struct PairView: View {
     private var steps: some View {
         VStack(alignment: .leading, spacing: 8) {
             StepRow(number: 1, text: "On the Mac, open a game built with nxnative.")
-            StepRow(number: 2, text: "In its menu bar: Controllers > Pair iPhone… (⌘⇧P).")
+            StepRow(number: 2, text: "In its menu bar: Controllers > Pair Phone… (⌘⇧N).")
             StepRow(number: 3, text: DataScannerViewController.isSupported ? "Scan its QR code, or type its six numbers."
                                                                           : "Point the Camera app at its QR code, or type its six numbers.")
             Text("Once for each Mac: then NX Pad joins its games by itself.")

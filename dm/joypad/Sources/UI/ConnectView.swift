@@ -4,16 +4,16 @@ import SwiftUI
 /// the phone is held and its colours on the right. A paired Mac's game that opens is joined by itself (AppModel).
 struct ConnectView: View {
     @Environment(AppModel.self) private var model
-    @AppStorage(SettingsKey.mode) private var mode = PadMode.pair
-    @AppStorage(SettingsKey.theme) private var themeID = PadTheme.defaultID
     @AppStorage(SettingsKey.lastAddress) private var address = ""
     @State private var showSettings = false
     @State private var badAddress = false
     @State private var showAddress = false
+    /// The game whose profile is open.
+    @State private var profile: ProfileScope?
     @FocusState private var addressFocused: Bool
 
     var body: some View {
-        let theme = PadTheme.named(themeID)
+        let theme = PadTheme.named(model.profiles.general.theme)
         VStack(spacing: 0) {
             header
             HStack(alignment: .top, spacing: 16) {
@@ -28,6 +28,18 @@ struct ConnectView: View {
             .padding(.bottom, 10)
         }
         .background(WiiStripes().ignoresSafeArea())
+        .sheet(item: $profile) { scope in
+            NavigationStack {
+                GameProfileView(scope: scope)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { profile = nil }
+                                .font(AppFont.wii(16))
+                                .tint(Wii.blueDark)
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $showSettings) {
             NavigationStack {
                 SettingsForm()
@@ -103,21 +115,47 @@ struct ConnectView: View {
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(open) { host in
-                        HostChannel(host: host, paired: model.isPaired(host), linked: model.session(for: host) != nil) {
+                        HostChannel(host: host, paired: model.isPaired(host), linked: model.session(for: host) != nil, detail: detail(host.gameKey)) {
                             model.open(host)
+                        } onProfile: {
+                            profile = .game(host.gameKey, host.displayTitle)
                         }
                     }
                     if open.isEmpty {
                         waitingRow(problem: browser.problem)
                     }
                     ForEach(closed, id: \.1.id) { mac, game in
-                        ClosedGameChannel(title: game.title, mac: mac.name)
+                        ClosedGameChannel(title: game.title, mac: mac.name, detail: detail(game.id)) {
+                            profile = .game(game.id, game.title)
+                        } onRemove: {
+                            model.store.removeGame(game.id, on: mac.id)
+                        }
+                    }
+                    if closed.count > 1 {
+                        Button("Clear closed games") {
+                            for (mac, game) in closed { model.store.removeGame(game.id, on: mac.id) }
+                        }
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Wii.blueText)
+                        .padding(.vertical, 4)
                     }
                 }
                 .padding(6)
             }
             .scrollIndicators(.hidden)
         }
+    }
+
+    /// How the phone is held for a game, and how many play it.
+    private func detail(_ key: String) -> String {
+        let hold: String
+        switch model.profiles.settings(key).mode {
+        case .pair: hold = String(localized: "Pair")
+        case .left: hold = String(localized: "Left Joy-Con")
+        case .right: hold = String(localized: "Right Joy-Con")
+        }
+        guard let players = BuiltInProfile.named(key)?.players else { return hold }
+        return players == 1 ? String(localized: "\(hold) · 1 player") : String(localized: "\(hold) · 1 to \(players) players")
     }
 
     /// Nothing open and nothing played yet: how it starts.
@@ -130,7 +168,7 @@ struct ConnectView: View {
                     .foregroundStyle(Wii.textStrong)
             }
             Text(model.store.macs.isEmpty
-                 ? "Open a game on your Mac, choose Controllers > Pair iPhone… and pair this iPhone once. Then its games show here and NX Pad joins them by itself."
+                 ? "Open a game on your Mac, choose Controllers > Pair Phone… and pair this phone once. Then its games show here and NX Pad joins them by itself."
                  : "Open a game on your Mac, on the same Wi-Fi: NX Pad joins it by itself.")
                 .font(.system(size: 13))
                 .foregroundStyle(Wii.muted)
@@ -212,21 +250,26 @@ struct ConnectView: View {
 
     private func controllerPanel(_ theme: PadTheme) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            WiiHeading("Controller")
+            VStack(alignment: .leading, spacing: 2) {
+                WiiHeading("Controller")
+                Text("For games without a profile of their own")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Wii.muted)
+            }
             HStack(spacing: 10) {
                 ForEach(PadMode.allCases) { m in
-                    ModeChannel(mode: m, theme: theme, selected: m == mode) { mode = m }
+                    ModeChannel(mode: m, theme: theme, selected: m == model.profiles.general.mode) { model.profiles.setMode(m, .general) }
                 }
             }
             WiiHeading("Colors", size: 15)
             HStack(spacing: 8) {
                 ForEach(PadTheme.all) { t in
                     Button {
-                        themeID = t.id
+                        model.profiles.set(.general, general: { $0.theme = t.id }, game: { _ in })
                     } label: {
                         ThemeSwatch(theme: t)
                             .padding(5)
-                            .wiiChannel(selected: themeID == t.id, radius: 10)
+                            .wiiChannel(selected: theme.id == t.id, radius: 10)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(t.name))
@@ -234,7 +277,7 @@ struct ConnectView: View {
             }
             Spacer(minLength: 0)
             Button {
-                model.startOffline(mode: mode)
+                model.startOffline()
             } label: {
                 Label("Try the layout offline", systemImage: "hand.tap.fill")
                     .frame(maxWidth: .infinity)
@@ -246,12 +289,14 @@ struct ConnectView: View {
     }
 }
 
-/// A game open on this network, as a Wii channel: its name, its Mac, and whether this iPhone may play it yet.
+/// A game open on this network, as a Wii channel: its name, its Mac, and whether this phone may play it yet.
 private struct HostChannel: View {
     let host: HostBrowser.Host
     let paired: Bool
     let linked: Bool
+    let detail: String
     let action: () -> Void
+    let onProfile: () -> Void
 
     var body: some View {
         Button(action: action) {
@@ -262,12 +307,15 @@ private struct HostChannel: View {
                         .font(AppFont.wii(17))
                         .foregroundStyle(Wii.textStrong)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     Text(subtitle)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(paired ? Wii.muted : Wii.blueText)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
-                Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ProfileButton(action: onProfile)
                 if paired {
                     Image(systemName: linked ? "dot.radiowaves.left.and.right" : "chevron.right")
                         .font(.system(size: 14, weight: .bold))
@@ -289,14 +337,18 @@ private struct HostChannel: View {
         let mac = host.macName ?? host.name
         if host.macID == nil { return String(localized: "\(mac) · update this game to play with NX Pad") }
         if !paired { return String(localized: "\(mac) · pair once to play") }
-        return linked ? String(localized: "\(mac) · linked") : mac
+        return linked ? String(localized: "\(detail) · linked") : String(localized: "\(detail) · \(mac)")
     }
 }
 
-/// A game played before that is not open now: shown grey, and joined by itself when it opens.
+/// A game played before that is not open now: shown grey, and joined by itself when it opens. Taken off the list, it comes back
+/// then too.
 private struct ClosedGameChannel: View {
     let title: String
     let mac: String
+    let detail: String
+    let onProfile: () -> Void
+    let onRemove: () -> Void
 
     var body: some View {
         HStack(spacing: 14) {
@@ -311,22 +363,54 @@ private struct ClosedGameChannel: View {
                     .font(AppFont.wii(16))
                     .foregroundStyle(Wii.muted)
                     .lineLimit(1)
-                Text("Closed · open it on \(mac) to play")
+                    .minimumScaleFactor(0.75)
+                Text("\(detail) · open it on \(mac) to play")
                     .font(.system(size: 12))
                     .foregroundStyle(Wii.muted)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                ProfileButton(action: onProfile)
+                Button(action: onRemove) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Wii.muted)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Take \(title) off the list"))
+            }
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
         .padding(.vertical, 10)
         .opacity(0.85)
         .wiiChannel()
     }
 }
 
+/// Opens a game's profile, from its row.
+private struct ProfileButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "slider.horizontal.3")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Wii.blueText)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Wii.panel2))
+                .overlay(Circle().strokeBorder(Wii.line, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Game profile"))
+    }
+}
+
 /// How the phone is held, as a small Wii channel with the shape of the controller.
-private struct ModeChannel: View {
+struct ModeChannel: View {
     let mode: PadMode
     let theme: PadTheme
     let selected: Bool
@@ -353,7 +437,7 @@ private struct ModeChannel: View {
 }
 
 /// A channel that lights up sky blue while it is held, as the Wii Menu's do under the pointer.
-private struct ChannelPressStyle: ButtonStyle {
+struct ChannelPressStyle: ButtonStyle {
     var selected = false
 
     func makeBody(configuration: Configuration) -> some View {

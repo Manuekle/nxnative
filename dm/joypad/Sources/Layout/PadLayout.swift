@@ -11,6 +11,16 @@ enum KeyLabel: Hashable {
     case symbol(String)
 }
 
+/// What a key shows: its label, what it does in this game, whether a tap leaves it held, whether it beats while held, and what it
+/// does while a shift key is held, if that is something else.
+struct KeyCap: Hashable {
+    var label: KeyLabel
+    var caption: String?
+    var latch = false
+    var turbo = false
+    var second: String?
+}
+
 enum KeyShape {
     case circle(CGFloat)      // radius
     case capsule(CGSize)
@@ -23,32 +33,48 @@ enum KeyShape {
         case .square(let s): return CGSize(width: s, height: s)
         }
     }
+
+    func scaled(_ k: CGFloat) -> KeyShape {
+        switch self {
+        case .circle(let r): return .circle(r * k)
+        case .capsule(let s): return .capsule(CGSize(width: s.width * k, height: s.height * k))
+        case .square(let s): return .square(s * k)
+        }
+    }
 }
 
 /// Four keys around a centre, north, east, south, west: the left Joy-Con's direction buttons or the right one's ABXY.
 /// A finger between two neighbours presses both, within `comboHalfAngle` degrees of the diagonal.
 struct Cluster {
     var keys: [PadButton]
-    var labels: [KeyLabel]
+    var caps: [KeyCap]
     var gap: CGFloat
     var keyRadius: CGFloat
     var comboHalfAngle: Double
 
     var reach: CGFloat { gap + keyRadius }
 
+    init(keys: [PadButton], labels: [KeyLabel], gap: CGFloat, keyRadius: CGFloat, comboHalfAngle: Double) {
+        self.keys = keys
+        self.caps = labels.map { KeyCap(label: $0) }
+        self.gap = gap
+        self.keyRadius = keyRadius
+        self.comboHalfAngle = comboHalfAngle
+    }
+
     static let offsets = [CGVector(dx: 0, dy: -1), CGVector(dx: 1, dy: 0), CGVector(dx: 0, dy: 1), CGVector(dx: -1, dy: 0)]
 
-    func keys(at p: CGPoint, center: CGPoint) -> Set<PadButton> {
+    func keys(at p: CGPoint, center: CGPoint) -> Set<PadKey> {
         let dx = Double(p.x - center.x), dy = Double(center.y - p.y)
         guard hypot(dx, dy) >= Double(gap) * 0.3 else { return [] }   // the middle presses nothing
         var angle = atan2(dy, dx) * 180 / .pi
         if angle < 0 { angle += 360 }
         let directions: [Double] = [90, 0, 270, 180]
-        var out = Set<PadButton>()
+        var out = Set<PadKey>()
         for (i, key) in keys.enumerated() {
             var diff = abs(angle - directions[i])
             if diff > 180 { diff = 360 - diff }
-            if diff < 45 + comboHalfAngle { out.insert(key) }
+            if diff < 45 + comboHalfAngle { out.insert(.button(key)) }
         }
         return out
     }
@@ -56,16 +82,50 @@ struct Cluster {
 
 struct Control: Identifiable {
     enum Kind {
-        case key(PadButton, KeyShape, KeyLabel)
+        case key(PadKey, KeyShape, KeyCap)
         case cluster(Cluster)
         case stick(Side, ring: CGFloat, knob: CGFloat)
         case action(PadAction, radius: CGFloat)
+        /// The Switch's touch screen: under every other control, which take their touches first.
+        case screen(CGSize)
+        /// Steers a stick from wherever a finger lands on it; under the others too.
+        case camera(Side, CGSize)
     }
 
     let id: String
-    let kind: Kind
-    let center: CGPoint
+    var kind: Kind
+    var center: CGPoint
     let side: Side
+    /// Taken off the controller by the player: only the layout editor still draws it.
+    var hidden = false
+
+    /// Half the control's width and height.
+    var halfSize: CGSize {
+        switch kind {
+        case .key(_, let shape, _): return CGSize(width: shape.size.width / 2, height: shape.size.height / 2)
+        case .cluster(let cluster): return CGSize(width: cluster.reach, height: cluster.reach)
+        case .stick(_, let ring, _): return CGSize(width: ring, height: ring)
+        case .action(_, let radius): return CGSize(width: radius, height: radius)
+        case .screen(let size), .camera(_, let size): return CGSize(width: size.width / 2, height: size.height / 2)
+        }
+    }
+
+    /// The Joy-Con buttons on it.
+    var buttons: [PadButton] {
+        switch kind {
+        case .key(.button(let button), _, _): return [button]
+        case .cluster(let cluster): return cluster.keys
+        case .key, .stick, .action, .screen, .camera: return []
+        }
+    }
+
+    /// An area that lies under the other controls.
+    var isArea: Bool {
+        switch kind {
+        case .screen, .camera: return true
+        default: return false
+        }
+    }
 
     /// How far a point is from the control, in units of its size: 0 at the centre, 1 on its edge.
     func score(_ p: CGPoint) -> CGFloat {
@@ -88,6 +148,8 @@ struct Control: Identifiable {
             return hypot(dx, dy) / ring
         case .action(_, let radius):
             return hypot(dx, dy) / radius
+        case .screen(let size), .camera(_, let size):
+            return max(abs(dx) / (size.width / 2), abs(dy) / (size.height / 2))
         }
     }
 
@@ -98,11 +160,12 @@ struct Control: Identifiable {
         case .cluster: return 1.25
         case .stick: return 1.3
         case .action: return 1.6
+        case .screen, .camera: return 1
         }
     }
 
     static func makeKey(_ button: PadButton, _ shape: KeyShape, _ label: KeyLabel, at p: CGPoint) -> Control {
-        Control(id: "key.\(button.rawValue)", kind: .key(button, shape, label), center: p, side: button.side)
+        Control(id: "key.\(button.rawValue)", kind: .key(.button(button), shape, KeyCap(label: label)), center: p, side: button.side)
     }
 
     static func makeStick(_ side: Side, ring: CGFloat, knob: CGFloat, at p: CGPoint) -> Control {
@@ -125,62 +188,192 @@ struct BodyPiece: Identifiable {
     let rect: CGRect
     let radii: RectangleCornerRadii
     let rail: CGRect
+
+    /// Whether a box of that half size around the point is on the shell whole, off the rail and inside the round corners.
+    func holds(_ p: CGPoint, half: CGSize) -> Bool {
+        guard abs(p.x - rail.midX) >= half.width + rail.width / 2 || abs(p.y - rail.midY) >= half.height + rail.height / 2 else { return false }
+        func inside(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Bool {   // x and y in from the corner
+            x >= 0 && y >= 0 && (x >= r || y >= r || (r - x) * (r - x) + (r - y) * (r - y) <= r * r)
+        }
+        let l = p.x - half.width - rect.minX, r = rect.maxX - p.x - half.width, t = p.y - half.height - rect.minY, b = rect.maxY - p.y - half.height
+        return inside(l, t, radii.topLeading) && inside(l, b, radii.bottomLeading) && inside(r, b, radii.bottomTrailing) && inside(r, t, radii.topTrailing)
+    }
 }
 
 /// Where everything goes for a mode and a screen. The drawing and the touch surface both read it, so what you see
 /// is what you press.
 struct PadLayout {
-    let key: String
+    /// What tells one layout from another: a change of it lets go of whatever the fingers held.
+    struct Key: Equatable {
+        var base: String
+        var switcher = false
+        var custom = PadCustom()
+    }
+
+    var key: Key
     let mode: PadMode
     let bodies: [BodyPiece]
-    let controls: [Control]
+    var controls: [Control]
     let statusCenter: CGPoint
     let statusWidth: CGFloat
     let lightsCenter: CGPoint
+    /// The screen, points per design unit, and where the design units count from: x in from either side, y up.
+    let size: CGSize
+    let unit: CGFloat
+    let origin: CGPoint
 
-    static let empty = PadLayout(key: "empty", mode: .pair, bodies: [], controls: [], statusCenter: .zero, statusWidth: 0, lightsCenter: .zero)
+    static let empty = PadLayout(key: Key(base: "empty"), mode: .pair, bodies: [], controls: [], statusCenter: .zero, statusWidth: 0,
+                                 lightsCenter: .zero, size: .zero, unit: 1, origin: .zero)
 
     /// `scale` is the player's Size setting (1 = as designed for a 414-point-tall phone). `switcher` adds the button that
-    /// goes to the next open game, beside the menu's.
-    static func make(mode: PadMode, size: CGSize, insets: EdgeInsets, scale: CGFloat = 1, switcher: Bool = false) -> PadLayout {
+    /// goes to the next open game, beside the menu's. `custom` is what the game's profile changes; `editing` keeps the controls
+    /// it hides, marked.
+    static func make(mode: PadMode, size: CGSize, insets: EdgeInsets, scale: CGFloat = 1, switcher: Bool = false,
+                     custom: PadCustom = PadCustom(), editing: Bool = false) -> PadLayout {
         guard size.width > 200, size.height > 150 else { return .empty }
-        let layout: PadLayout
+        var layout: PadLayout
         switch mode {
         case .pair: layout = pair(size: size, insets: insets, scale: scale)
         case .left: layout = single(.left, size: size, insets: insets, scale: scale)
         case .right: layout = single(.right, size: size, insets: insets, scale: scale)
         }
-        guard switcher, let menu = layout.control(for: .menu), case .action(_, let radius) = menu.kind else { return layout }
-        let swap = Control.makeAction(.switchGame, radius: radius, side: menu.side, at: CGPoint(x: menu.center.x + 2.8 * radius, y: menu.center.y))
-        return PadLayout(key: layout.key + " switcher", mode: layout.mode, bodies: layout.bodies, controls: layout.controls + [swap],
-                         statusCenter: layout.statusCenter, statusWidth: layout.statusWidth, lightsCenter: layout.lightsCenter)
+        layout.customize(custom, editing: editing)
+        if switcher, let menu = layout.control(for: .menu), case .action(_, let radius) = menu.kind {
+            layout.controls.append(.makeAction(.switchGame, radius: radius, side: menu.side,
+                                               at: CGPoint(x: menu.center.x + 2.8 * radius, y: menu.center.y)))
+        }
+        layout.key.switcher = switcher
+        return layout
     }
 
-    /// The control a new touch lands on, of any kind: the nearest one in units of size, within its slop.
+    /// The width and height of an added key, in design units.
+    static let extraSize = CGSize(width: 62, height: 38)
+    /// The touch screen area's, the shape of the Switch's.
+    static let screenSize = CGSize(width: 240, height: 135)
+    static let cameraSize = CGSize(width: 220, height: 150)
+
+    private mutating func customize(_ custom: PadCustom, editing: Bool) {
+        key.custom = custom
+        if let camera = custom.camera {
+            let side = camera.side(mode)
+            controls.insert(Control(id: "camera", kind: .camera(side, CGSize(width: Self.cameraSize.width * unit, height: Self.cameraSize.height * unit)),
+                                    center: CGPoint(x: size.width / 2, y: size.height * 0.7), side: side), at: 0)
+        }
+        if custom.touchScreen {   // first: drawn under the others
+            controls.insert(Control(id: "touchscreen", kind: .screen(CGSize(width: Self.screenSize.width * unit, height: Self.screenSize.height * unit)),
+                                    center: CGPoint(x: size.width / 2, y: size.height * 0.46), side: mode == .right ? .right : .left), at: 0)
+        }
+        /// "A+B": what a key of more than one button presses.
+        func names(_ first: String?, _ also: [String]?) -> String {
+            ([first].compactMap { $0 } + (also ?? []).compactMap { PadButton(rawValue: $0)?.name }.filter { $0 != first }).joined(separator: "+")
+        }
+        func second(_ name: String?) -> String? {
+            name == SecondFunction.nothing ? "–" : name.flatMap(PadButton.init(rawValue:))?.name
+        }
+        for extra in custom.extras {
+            let x = CGFloat(extra.x) * unit
+            var text = extra.label ?? names(extra.shift == true ? "Shift" : extra.shake == true ? "Shake" : extra.sends.flatMap(PadButton.init(rawValue:))?.name, extra.also)
+            if text.isEmpty { text = "?" }
+            let shape = KeyShape.capsule(CGSize(width: Self.extraSize.width * unit, height: Self.extraSize.height * unit))
+            controls.append(Control(id: "extra.\(extra.id)", kind: .key(.extra(extra.id), shape, KeyCap(label: .text(text), latch: extra.latch ?? false, turbo: extra.turbo ?? false, second: second(extra.second))),
+                                    center: CGPoint(x: extra.side == "left" ? origin.x + x : size.width - origin.x - x, y: origin.y - CGFloat(extra.up) * unit),
+                                    side: mode == .left ? .left : mode == .right ? .right : extra.side == "left" ? .left : .right))
+        }
+        func cap(_ button: PadButton, _ old: KeyCap) -> KeyCap {
+            guard let tweak = custom.buttons[button.rawValue] else { return old }
+            var new = old
+            let sends = tweak.sends.flatMap(PadButton.init(rawValue:)) ?? button
+            if tweak.shift == true {
+                new.caption = tweak.label ?? names("Shift", tweak.also)
+            } else {
+                new.caption = tweak.label ?? (sends == button && tweak.also == nil ? nil : names(sends.name, tweak.also))
+            }
+            if new.caption?.isEmpty == true { new.caption = nil }
+            new.latch = tweak.latch ?? false
+            new.turbo = tweak.turbo ?? false
+            new.second = second(tweak.second)
+            return new
+        }
+        controls = controls.compactMap { old in
+            var c = old
+            let tweak = custom.layout[c.id] ?? ControlTweak()
+            if tweak.hidden, c.id != "action.menu" {   // without the menu there is no way out
+                guard editing else { return nil }
+                c.hidden = true
+            }
+            let k = CGFloat(min(max(tweak.scale, 0.5), 2))
+            switch c.kind {
+            case let .key(name, shape, face):
+                if case .button(let button) = name { c.kind = .key(name, shape.scaled(k), cap(button, face)) } else { c.kind = .key(name, shape.scaled(k), face) }
+            case .cluster(var cluster):
+                cluster.gap *= k
+                cluster.keyRadius *= k
+                for (i, button) in cluster.keys.enumerated() { cluster.caps[i] = cap(button, cluster.caps[i]) }
+                c.kind = .cluster(cluster)
+            case let .stick(side, ring, knob): c.kind = .stick(side, ring: ring * k, knob: knob * k)
+            case let .action(action, radius): c.kind = .action(action, radius: radius * k)
+            case .screen(let size): c.kind = .screen(CGSize(width: size.width * k, height: size.height * k))
+            case let .camera(side, size): c.kind = .camera(side, CGSize(width: size.width * k, height: size.height * k))
+            }
+            if tweak.dx != 0 || tweak.dy != 0 {   // moved: never off the screen
+                let half = c.halfSize
+                c.center.x = min(max(c.center.x + CGFloat(tweak.dx) * unit, half.width), size.width - half.width)
+                c.center.y = min(max(c.center.y + CGFloat(tweak.dy) * unit, half.height), size.height - half.height)
+            }
+            return c
+        }
+    }
+
+    /// Where one more key goes: the place nearest the right thumb's buttons that is on the shell and on nothing else, as an
+    /// ExtraKey has it. The middle is left to what is shown there. nil when the controls leave no room.
+    func freePlace() -> (side: String, x: Double, up: Double)? {
+        guard let thumb = controls.last(where: { if case .cluster = $0.kind { return true } else { return false } })?.center else { return nil }
+        let half = CGSize(width: Self.extraSize.width * unit / 2, height: Self.extraSize.height * unit / 2)
+        let gap = 5 * unit
+        var best: (side: String, x: Double, up: Double)?
+        var nearest = CGFloat.infinity
+        for side in ["left", "right"] {
+            for x in stride(from: 0, through: 400, by: 4) {
+                for up in stride(from: 0, through: 400, by: 4) {
+                    let p = CGPoint(x: side == "left" ? origin.x + CGFloat(x) * unit : size.width - origin.x - CGFloat(x) * unit, y: origin.y - CGFloat(up) * unit)
+                    let d = (p.x - thumb.x) * (p.x - thumb.x) + (p.y - thumb.y) * (p.y - thumb.y)
+                    guard d < nearest - 0.001, abs(p.x - size.width / 2) >= 108 + half.width, bodies.contains(where: { $0.holds(p, half: half) }),
+                          !controls.contains(where: { !$0.isArea && abs($0.center.x - p.x) < $0.halfSize.width + half.width + gap && abs($0.center.y - p.y) < $0.halfSize.height + half.height + gap })
+                    else { continue }
+                    nearest = d
+                    best = (side, Double(x), Double(up))
+                }
+            }
+        }
+        return best
+    }
+
+    /// The control a new touch lands on, of any kind: the nearest one in units of size, within its slop; an area only where there
+    /// is no other, the smaller one where two lie on each other.
     func control(at p: CGPoint) -> Control? {
         var best: Control?
         var bestScore = CGFloat.infinity
-        for c in controls {
+        for c in controls where !c.isArea {
             let s = c.score(p)
             if s <= c.slop, s < bestScore {
                 best = c
                 bestScore = s
             }
         }
-        return best
+        return best ?? controls.filter { $0.isArea && $0.score(p) <= $0.slop }.min { $0.halfSize.width * $0.halfSize.height < $1.halfSize.width * $1.halfSize.height }
     }
 
     /// The keys under a finger that may slide from key to key (sticks and actions do not take a sliding finger).
     /// A key already held keeps the finger a little further out, so it does not flicker on its edge.
-    func keys(at p: CGPoint, holding: Set<PadButton>) -> Set<PadButton> {
+    func keys(at p: CGPoint, holding: Set<PadKey>) -> Set<PadKey> {
         var best: Control?
         var bestScore = CGFloat.infinity
         for c in controls {
             let held: Bool
             switch c.kind {
             case .key(let b, _, _): held = holding.contains(b)
-            case .cluster(let cluster): held = !holding.isDisjoint(with: cluster.keys)
-            case .stick, .action: continue
+            case .cluster(let cluster): held = cluster.keys.contains { holding.contains(.button($0)) }
+            case .stick, .action, .screen, .camera: continue
             }
             let s = c.score(p)
             if s <= c.slop + (held ? 0.2 : 0), s < bestScore {
@@ -192,7 +385,7 @@ struct PadLayout {
         switch c.kind {
         case .key(let b, _, _): return [b]
         case .cluster(let cluster): return cluster.keys(at: p, center: c.center)
-        case .stick, .action: return []
+        case .stick, .action, .screen, .camera: return []
         }
     }
 
@@ -210,8 +403,8 @@ struct PadLayout {
         .symbol("arrowtriangle.down.fill"), .symbol("arrowtriangle.left.fill"),
     ]
 
-    private static func layoutKey(_ mode: PadMode, _ size: CGSize, _ insets: EdgeInsets, _ scale: CGFloat) -> String {
-        "\(mode.rawValue) \(Int(size.width))x\(Int(size.height)) \(Int(insets.leading)) \(Int(insets.trailing)) \(Int(insets.bottom)) \(Int(scale * 100))"
+    private static func layoutKey(_ mode: PadMode, _ size: CGSize, _ insets: EdgeInsets, _ scale: CGFloat) -> Key {
+        Key(base: "\(mode.rawValue) \(Int(size.width))x\(Int(size.height)) \(Int(insets.leading)) \(Int(insets.trailing)) \(Int(insets.bottom)) \(Int(scale * 100))")
     }
 
     // Where the thumbs are. Held sideways in both hands, a phone's thumbs pivot near its lower outer corners and reach about
@@ -270,14 +463,14 @@ struct PadLayout {
         let small = KeyShape.circle(17 * u)
         let controls: [Control] = [
             .makeStick(.left, ring: 56 * u, knob: 30 * u, at: L(74, 96)),
-            .makeCluster("dpad", Cluster(keys: [.up, .right, .down, .left], labels: arrows,
+            .makeCluster("dpad", Cluster(keys: StickRule.buttons(.left, .pair), labels: arrows,
                                          gap: 36 * u, keyRadius: 21 * u, comboHalfAngle: 22.5), side: .left, at: L(190, 58)),
             .makeKey(.l, shoulder, .text("L"), at: L(58, 186)),
             .makeKey(.zl, shoulder, .text("ZL"), at: L(58, 236)),
             .makeKey(.minus, small, .symbol("minus"), at: L(190, 148)),
             .makeKey(.capture, .square(30 * u), .symbol("circle.fill"), at: L(190, 196)),
 
-            .makeCluster("face", Cluster(keys: [.x, .a, .b, .y], labels: [.text("X"), .text("A"), .text("B"), .text("Y")],
+            .makeCluster("face", Cluster(keys: StickRule.buttons(.right, .pair), labels: [.text("X"), .text("A"), .text("B"), .text("Y")],
                                          gap: 42 * u, keyRadius: 25 * u, comboHalfAngle: 10), side: .right, at: R(78, 100)),
             .makeStick(.right, ring: 50 * u, knob: 27 * u, at: R(194, 58)),
             .makeKey(.r, shoulder, .text("R"), at: R(58, 196)),
@@ -290,7 +483,7 @@ struct PadLayout {
         let gapW = w - 2 * (edge + shellW)
         return PadLayout(key: layoutKey(.pair, size, insets, scale), mode: .pair, bodies: bodies, controls: controls,
                          statusCenter: CGPoint(x: w / 2, y: h * 0.46), statusWidth: min(gapW - 24, 220),
-                         lightsCenter: CGPoint(x: w / 2, y: band.top + 12))
+                         lightsCenter: CGPoint(x: w / 2, y: band.top + 12), size: size, unit: u, origin: CGPoint(x: ox, y: band.bottom))
     }
 
     /// One Joy-Con held sideways, rail away from the player and stick on the left, as one shell across the screen. The stick
@@ -320,7 +513,7 @@ struct PadLayout {
         if side == .left {
             controls = [
                 .makeStick(.left, ring: 64 * u, knob: 33 * u, at: L(96, 100)),
-                .makeCluster("face", Cluster(keys: [.right, .down, .left, .up], labels: arrows,
+                .makeCluster("face", Cluster(keys: StickRule.buttons(.left, .left), labels: arrows,
                                              gap: 50 * u, keyRadius: 29 * u, comboHalfAngle: 10), side: .left, at: R(110, 100)),
                 .makeKey(.leftSL, railKey, .text("SL"), at: L(96, 220)),
                 .makeKey(.leftSR, railKey, .text("SR"), at: R(110, 220)),
@@ -332,7 +525,7 @@ struct PadLayout {
         } else {
             controls = [
                 .makeStick(.right, ring: 64 * u, knob: 33 * u, at: L(96, 100)),
-                .makeCluster("face", Cluster(keys: [.y, .x, .a, .b], labels: [.text("Y"), .text("X"), .text("A"), .text("B")],
+                .makeCluster("face", Cluster(keys: StickRule.buttons(.right, .right), labels: [.text("Y"), .text("X"), .text("A"), .text("B")],
                                              gap: 50 * u, keyRadius: 29 * u, comboHalfAngle: 10), side: .right, at: R(110, 100)),
                 .makeKey(.rightSL, railKey, .text("SL"), at: L(96, 220)),
                 .makeKey(.rightSR, railKey, .text("SR"), at: R(110, 220)),
@@ -346,6 +539,6 @@ struct PadLayout {
         let mode: PadMode = side == .left ? .left : .right
         return PadLayout(key: layoutKey(mode, size, insets, scale), mode: mode, bodies: [body], controls: controls,
                          statusCenter: CGPoint(x: w / 2, y: h * 0.42), statusWidth: max(min(w - 2 * (ox + 300 * u), 220), 110),
-                         lightsCenter: CGPoint(x: w / 2, y: band.top + 12))
+                         lightsCenter: CGPoint(x: w / 2, y: band.top + 12), size: size, unit: u, origin: CGPoint(x: ox, y: band.bottom))
     }
 }

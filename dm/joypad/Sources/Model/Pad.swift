@@ -1,13 +1,17 @@
 import CoreGraphics
+import Foundation
 
 /// Which Joy-Con a control or a button belongs to.
-enum Side: Int, Sendable {
+enum Side: Int, CaseIterable, Sendable {
     case left = 0
     case right = 1
+
+    /// Its name in a profile (Profiles.swift, `sticks`).
+    var id: String { self == .left ? "left" : "right" }
 }
 
 /// How the phone is held: both Joy-Cons at once, or one of them on its own, sideways.
-enum PadMode: String, CaseIterable, Identifiable, Sendable {
+enum PadMode: String, CaseIterable, Codable, Identifiable, Sendable {
     case pair
     case left
     case right
@@ -20,6 +24,15 @@ enum PadMode: String, CaseIterable, Identifiable, Sendable {
         case .pair: return 0b11
         case .left: return 0b01
         case .right: return 0b10
+        }
+    }
+
+    /// Whether the Joy-Con(s) of this mode have the button.
+    func has(_ button: PadButton) -> Bool {
+        switch self {
+        case .pair: return true
+        case .left: return button.side == .left
+        case .right: return button.side == .right
         }
     }
 }
@@ -70,6 +83,24 @@ enum PadButton: String, CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// The button's name, as the Joy-Con prints it.
+    var name: String {
+        switch self {
+        case .a, .b, .x, .y, .l, .r, .zl, .zr: return rawValue.uppercased()
+        case .ls: return "Left stick"
+        case .rs: return "Right stick"
+        case .plus: return "+"
+        case .minus: return "−"
+        case .left, .up, .right, .down: return rawValue.capitalized
+        case .leftSL: return "SL (left)"
+        case .leftSR: return "SR (left)"
+        case .rightSL: return "SL (right)"
+        case .rightSR: return "SR (right)"
+        case .home: return "Home"
+        case .capture: return "Capture"
+        }
+    }
+
     /// The input packet's extra-button bit for the buttons that are not NpadButtons.
     var extraBit: UInt8? {
         switch self {
@@ -80,10 +111,41 @@ enum PadButton: String, CaseIterable, Hashable, Sendable {
     }
 }
 
+/// A key on the screen: one of the Joy-Con's, or one added to it (Profiles.swift, ExtraKey).
+enum PadKey: Hashable, Sendable {
+    case button(PadButton)
+    case extra(String)
+}
+
 /// What the fingers on the screen hold right now, in the frame of the picture the phone draws:
 /// sticks run from -1 to 1 with y up. In a single-Joy-Con mode that frame is the sideways Joy-Con's.
 struct InputFrame: Equatable, Sendable {
-    var buttons: Set<PadButton> = []
+    var keys: Set<PadKey> = []
     var leftStick: CGVector = .zero
     var rightStick: CGVector = .zero
+    /// The fingers on the touch screen area, by slot.
+    var touches: [TouchPoint] = []
+    /// A shift key is held: the keys that have a second function do that now.
+    var shifted = false
+
+    subscript(side: Side) -> CGVector {
+        get { side == .left ? leftStick : rightStick }
+        set { if side == .left { leftStick = newValue } else { rightStick = newValue } }
+    }
+}
+
+/// A finger on the touch screen area: its slot, and where it is on the Switch's screen, 65536 to the whole width or height from
+/// the top left.
+struct TouchPoint: Equatable, Sendable {
+    var id: UInt8
+    var x: UInt16
+    var y: UInt16
+
+    /// `x` and `y` run from 0 to 1 over the area; a finger that slides off its edge stays on the screen's.
+    init(id: UInt8, x: Double, y: Double) {
+        func whole(_ v: Double) -> UInt16 { UInt16(min(max(v * 65536, 0), 65535)) }
+        self.id = id
+        self.x = whole(x)
+        self.y = whole(y)
+    }
 }

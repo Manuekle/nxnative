@@ -1,0 +1,123 @@
+package io.github.nxnative.pad.input
+
+import io.github.nxnative.pad.model.GyroStick
+import io.github.nxnative.pad.model.PadMode
+import io.github.nxnative.pad.model.Vec2
+import io.github.nxnative.pad.model.Vec3
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.ceil
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** The turns between the phone's sensors, the picture on its screen and the upright Joy-Con. The iPhone app's MotionFrame.swift. */
+object MotionFrame {
+    /**
+     * The phone's hardware frame (portrait: x right, y up, z out of the screen) turned into the picture's, as
+     * dm/host/motion_fusion.h's motion_phone_to_switch does. [rotation] is the display's, in quarter turns (Surface.ROTATION_*): 1
+     * has the phone's top edge to the left (an iPhone's "landscape right"), 3 to the right; a tablet may have 0 or 2.
+     */
+    fun phoneToPicture(v: Vec3, rotation: Int) = when (rotation) {
+        1 -> Vec3(-v.y, v.x, v.z)
+        2 -> Vec3(-v.x, -v.y, v.z)
+        3 -> Vec3(v.y, -v.x, v.z)
+        else -> v
+    }
+
+    /**
+     * The picture's frame turned into the upright Joy-Con's. A pair is held upright, faces to the player: the picture's frame as
+     * it is. One Joy-Con is held sideways, the left one turned a quarter counterclockwise and the right one a quarter clockwise:
+     * dm/host/pad_jc1.h's jc1_sideways_vec, undone.
+     */
+    fun pictureToJoyCon(v: Vec3, mode: PadMode) = when (mode) {
+        PadMode.PAIR -> v
+        PadMode.LEFT -> Vec3(v.y, -v.x, v.z)
+        PadMode.RIGHT -> Vec3(-v.y, v.x, v.z)
+    }
+}
+
+/** From how the phone is held and turned (the picture's frame) to a stick's tilt, y up. */
+object GyroMath {
+    /** How far the phone is turned like a steering wheel, in degrees, clockwise positive; 0 is level. */
+    fun wheelAngle(gravity: Vec3) = atan2(gravity.x.toDouble(), -gravity.y.toDouble()) * 180 / PI
+
+    /** [gravity] is its direction in G, [rate] in rad/s; [center] is the wheel angle that counts as straight. */
+    fun tilt(rule: GyroStick, gravity: Vec3, rate: Vec3, center: Double): Vec2 {
+        val k = rule.sensitivity.coerceIn(0.5, 3.0)
+        fun axis(v: Double, dead: Double, full: Double) = ((abs(v) - dead) / (full - dead)).coerceIn(0.0, 1.0).let { if (v < 0) -it else it }
+        val gx = gravity.x.toDouble()
+        val gy = gravity.y.toDouble()
+        val gz = gravity.z.toDouble()
+        val x: Double
+        val y: Double
+        when (rule.style) {
+            GyroStick.Style.WHEEL -> {
+                if (hypot(gx, gy) <= 0.3) return Vec2.ZERO   // laid flat, a phone has no wheel angle to read
+                var a = wheelAngle(gravity) - center
+                if (a > 180) a -= 360 else if (a < -180) a += 360
+                x = axis(a, 2.5, 45 / k)
+                y = 0.0
+            }
+            GyroStick.Style.AIM -> {
+                // Turned to the right about the world's upright, however far back the phone leans, is right; its top edge coming up
+                // from a flat phone is up, as with a real controller's gyro
+                val size = sqrt(gx * gx + gy * gy + gz * gz)
+                val turn = if (size > 0.3) (rate.x * gx + rate.y * gy + rate.z * gz) / size else -rate.y.toDouble()
+                x = axis(turn, 0.06, 3.5 / k)
+                y = axis(rate.x.toDouble(), 0.06, 3.5 / k)
+            }
+        }
+        return Vec2((if (rule.flipX) -x else x).toFloat(), (if (rule.flipY) -y else y).toFloat())
+    }
+
+    /** The thumb's tilt and the phone's, never beyond full. */
+    fun add(a: Vec2, b: Vec2): Vec2 {
+        val x = a.x + b.x
+        val y = a.y + b.y
+        val size = hypot(x, y)
+        return if (size > 1) Vec2(x / size, y / size) else Vec2(x, y)
+    }
+}
+
+/**
+ * A shake made by a key: side to side in the picture's frame, six times a second, in whole cycles so the controller comes back to
+ * rest, and never shorter than two (dm/host/hle_hid.c shakes the same way for Space on the Mac).
+ */
+class Shaker {
+    private var from: Double? = null
+    private var until: Double? = null
+
+    /** The key went down or up, at [time] in seconds. */
+    fun set(on: Boolean, time: Double) {
+        val start = from
+        if (on) {
+            if (!active(time)) from = time
+            until = null
+        } else if (start != null && until == null) {
+            until = start + max(SHORTEST, ceil((time - start) * HZ)) / HZ
+        }
+    }
+
+    fun active(time: Double): Boolean {
+        val start = from ?: return false
+        return time >= start && (until?.let { time < it } ?: true)
+    }
+
+    /** What to add: acceleration along the picture's x in G, and rotation about its z in rad/s. */
+    fun offset(time: Double): Pair<Float, Float> {
+        val start = from
+        if (start == null || !active(time)) return 0f to 0f
+        val phase = sin(2 * PI * HZ * (time - start))
+        return (ACCELERATION * phase).toFloat() to (ROTATION * phase).toFloat()
+    }
+
+    private companion object {
+        const val HZ = 6.0
+        const val ACCELERATION = 3.0   // G
+        const val ROTATION = 1.5       // rad/s
+        const val SHORTEST = 2.0
+    }
+}

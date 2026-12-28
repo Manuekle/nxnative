@@ -53,25 +53,77 @@ struct ControlView: View {
 
     var body: some View {
         switch control.kind {
-        case let .key(button, shape, label):
-            KeyView(shape: shape, label: label, pressed: frame.buttons.contains(button), theme: theme)
+        case let .key(key, shape, cap):
+            KeyView(shape: shape, cap: cap, pressed: frame.keys.contains(key), shifted: frame.shifted, theme: theme)
         case let .cluster(cluster):
-            ClusterView(cluster: cluster, pressed: frame.buttons, theme: theme)
+            ClusterView(cluster: cluster, pressed: frame.keys, shifted: frame.shifted, theme: theme)
         case let .stick(side, ring, knob):
             StickView(ring: ring, knob: knob,
-                      value: side == .left ? frame.leftStick : frame.rightStick,
-                      clicked: frame.buttons.contains(side == .left ? .ls : .rs),
+                      value: frame[side],
+                      clicked: frame.keys.contains(.button(side == .left ? .ls : .rs)),
                       accent: theme.accent(side), theme: theme)
         case let .action(action, radius):
             MenuButtonView(radius: radius, theme: theme, symbol: action == .switchGame ? "arrow.left.arrow.right" : "gearshape.fill")
+        case .screen(let size):
+            TouchScreenView(size: size, touches: frame.touches, theme: theme)
+        case let .camera(side, size):
+            CameraAreaView(size: size, value: frame[side], theme: theme)
         }
+    }
+}
+
+/// The Switch's touch screen: a faint pad of its shape, with a dot under each finger.
+struct TouchScreenView: View {
+    let size: CGSize
+    let touches: [TouchPoint]
+    let theme: PadTheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size.height * 0.1, style: .continuous)
+        let ink = theme.light ? Wii.blue : Color.white
+        shape
+            .fill(ink.opacity(touches.isEmpty ? 0.06 : 0.16))
+            .overlay(shape.strokeBorder(ink.opacity(touches.isEmpty ? 0.4 : 0.8), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+            .overlay(alignment: .topLeading) {
+                ForEach(touches, id: \.id) { t in
+                    Circle()
+                        .fill(ink.opacity(0.85))
+                        .frame(width: 18, height: 18)
+                        .position(x: CGFloat(t.x) / 65536 * size.width, y: CGFloat(t.y) / 65536 * size.height)
+                }
+            }
+            .frame(width: size.width, height: size.height)
+    }
+}
+
+/// The area that steers a stick: a faint pad with arrows every way, and a dot that goes where the stick does.
+struct CameraAreaView: View {
+    let size: CGSize
+    let value: CGVector
+    let theme: PadTheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size.height * 0.1, style: .continuous)
+        let ink = theme.light ? Wii.blue : Color.white
+        let on = value != .zero
+        shape
+            .fill(ink.opacity(on ? 0.16 : 0.06))
+            .overlay(shape.strokeBorder(ink.opacity(on ? 0.8 : 0.4), lineWidth: 1.5))
+            .overlay {
+                Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                    .font(.system(size: size.height * 0.2, weight: .bold))
+                    .foregroundStyle(ink.opacity(on ? 0.7 : 0.35))
+                    .offset(x: value.dx * size.height * 0.25, y: -value.dy * size.height * 0.25)
+            }
+            .frame(width: size.width, height: size.height)
     }
 }
 
 struct KeyView: View {
     let shape: KeyShape
-    let label: KeyLabel
+    let cap: KeyCap
     let pressed: Bool
+    var shifted = false
     let theme: PadTheme
 
     var body: some View {
@@ -86,13 +138,45 @@ struct KeyView: View {
                 outline.stroke(Color.white.opacity(0.9), lineWidth: 1).padding(edge + 0.5)
             }
             outline.stroke(pressed ? theme.keyPressedEdge : theme.keyEdge, lineWidth: edge)
-            KeyLabelView(label: label, size: min(size.width, size.height) * 0.42, color: pressed ? theme.labelPressed : theme.label)
+            face(size)
                 .shadow(color: pressed && theme.light ? Color(red: 0, green: 60 / 255, blue: 100 / 255).opacity(0.35) : .clear, radius: 0, y: 1)
         }
         .frame(width: size.width, height: size.height)
         .background(outline.stroke(pressed && theme.light ? Wii.blueSoft : .clear, lineWidth: 8))
         .scaleEffect(pressed ? 0.93 : 1)
         .animation(.easeOut(duration: 0.06), value: pressed)
+    }
+
+    /// The label, and under it what the key does in this game; a dot marks a key a tap leaves held, a bolt a turbo one.
+    private func face(_ size: CGSize) -> some View {
+        let color = pressed ? theme.labelPressed : theme.label
+        let short = min(size.width, size.height)
+        let caption = shifted ? cap.second ?? cap.caption : cap.caption   // what it does now
+        return VStack(spacing: 0) {
+            KeyLabelView(label: cap.label, size: short * (caption == nil ? 0.42 : 0.36), color: color)
+            if let caption {
+                Text(verbatim: caption)
+                    .font(AppFont.key(max(7.5, short * 0.2)))
+                    .foregroundStyle(color.opacity(pressed ? 1 : 0.75))
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .frame(maxWidth: size.width * (isCircle ? 0.72 : 0.86))   // a circle is narrower where the caption is
+        .overlay(alignment: .top) {
+            HStack(spacing: 2) {
+                if cap.latch { Circle().frame(width: 5, height: 5) }
+                if cap.turbo { Image(systemName: "bolt.fill").font(.system(size: 7, weight: .black)) }
+            }
+            .frame(height: 5)
+            .foregroundStyle(pressed ? theme.labelPressed : theme.led)
+            .offset(y: -5)
+        }
+    }
+
+    private var isCircle: Bool {
+        if case .circle = shape { return true }
+        return false
     }
 
     private var outline: AnyShape {
@@ -125,14 +209,15 @@ struct KeyLabelView: View {
 
 struct ClusterView: View {
     let cluster: Cluster
-    let pressed: Set<PadButton>
+    let pressed: Set<PadKey>
+    let shifted: Bool
     let theme: PadTheme
 
     var body: some View {
         ZStack {
             ForEach(0..<4, id: \.self) { i in
-                KeyView(shape: .circle(cluster.keyRadius), label: cluster.labels[i],
-                        pressed: pressed.contains(cluster.keys[i]), theme: theme)
+                KeyView(shape: .circle(cluster.keyRadius), cap: cluster.caps[i],
+                        pressed: pressed.contains(.button(cluster.keys[i])), shifted: shifted, theme: theme)
                     .offset(x: Cluster.offsets[i].dx * cluster.gap, y: Cluster.offsets[i].dy * cluster.gap)
             }
         }

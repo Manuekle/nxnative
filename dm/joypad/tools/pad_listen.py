@@ -3,9 +3,16 @@
 
 It advertises _nxpad._udp with macOS's dns-sd as a game on a Mac of its own, keeps its pairing window open (it prints the six digits
 and the link the Mac's QR code carries), pairs phones, welcomes a paired one as player 1 after it answers the challenge, answers its
-pings and prints what it holds on one line: each Joy-Con's buttons and stick, Home and Capture, and the newest motion sample.
+pings and prints what it holds on one line: each Joy-Con's buttons and stick, Home and Capture, and the newest motion sample,
+and a line for every change of the fingers on the touch screen area.
 
-    python3 dm/joypad/tools/pad_listen.py [--port 48620] [--title "Test game"] [--rumble] [--state FILE]
+    python3 dm/joypad/tools/pad_listen.py [--port 48620] [--title "Test game"] [--tid TITLE_ID] [--players N] [--styles LIST]
+                                          [--rumble] [--state FILE]
+
+--tid makes it a game the phone has a profile for (0100152000022000 is Mario Kart 8 Deluxe). --styles is what controllers the game
+takes, as nn::hid::NpadStyleTag bits, sent to the phone in GAME: several, separated by commas, take turns every --every seconds
+(0x1f,0x6,0x1a: anything, then only a pair, then one Joy-Con), so the phone can be seen following them. --players is how many it takes,
+and --use 0 tells the phone that the game has no place for it.
 
 The pairing lasts as long as the script runs, unless --state names a file that keeps this stand-in's ID and its paired phones (not the
 Mac's own, which the games keep in ~/Library/Application Support/nxnative/nxpad). With the macOS firewall on, the Python that runs it
@@ -26,8 +33,8 @@ import time
 import urllib.parse
 
 MAGIC, VERSION = 0x4450584E, 2
-HELLO, INPUT, BYE, PING, PAIR = 0x01, 0x02, 0x03, 0x04, 0x05
-WELCOME, RUMBLE, LIGHTS, PONG, KICK, PAIRED, CHALLENGE = 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87
+HELLO, INPUT, BYE, PING, PAIR, TOUCH = 0x01, 0x02, 0x03, 0x04, 0x05, 0x06
+WELCOME, RUMBLE, LIGHTS, PONG, KICK, PAIRED, CHALLENGE, GAME = 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88
 KICK_CLOSING, KICK_NOT_PAIRED = 2, 4
 PAIR_CODE, PAIR_QR = 1, 2
 PAIRED_OK, PAIRED_WRONG, PAIRED_RENEWED = 0, 1, 3
@@ -82,8 +89,15 @@ def main():
     ap.add_argument('--title', default='Test game', help='the game name the phone shows')
     ap.add_argument('--host', default=socket.gethostname().split('.')[0] + ' (stand-in)', help='the Mac name the phone shows')
     ap.add_argument('--rumble', action='store_true', help='rumble while ZL or ZR is held')
+    ap.add_argument('--tid', default='0000000000000000', help='the title ID it advertises (16 hex digits)')
+    ap.add_argument('--players', type=int, default=0, help='the players it takes, 1 to 8 (0: it does not say)')
+    ap.add_argument('--styles', default='', help='the controllers it takes, as style bits (0x1f); several take turns')
+    ap.add_argument('--every', type=float, default=8, help='seconds each of --styles lasts')
+    ap.add_argument('--use', type=int, default=1, choices=(0, 1, 2), help='whether the game uses this phone: 0 no, 1 yes, 2 as player 1 too')
     ap.add_argument('--state', help='a file that keeps this stand-in\'s ID and paired phones across runs')
+    ap.add_argument('--hidden', action='store_true', help='do not advertise it on the network (a phone needs its address)')
     args = ap.parse_args()
+    styles = [int(x, 0) for x in args.styles.split(',') if x.strip()]
 
     host_id = secrets.randbits(64) or 1
     paired = {}   # client -> (key, name)
@@ -122,8 +136,8 @@ def main():
     sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
     sock.bind(('::', args.port))
     sock.settimeout(0.02)
-    advert = subprocess.Popen(['dns-sd', '-R', args.title[:63], '_nxpad._udp', 'local', str(args.port), f'game={args.title}', 'v=2',
-                               f'mac={host_id:016x}', f'host={args.host}', 'tid=0000000000000000'],
+    advert = None if args.hidden else subprocess.Popen(['dns-sd', '-R', args.title[:63], '_nxpad._udp', 'local', str(args.port), f'game={args.title}', 'v=2',
+                               f'mac={host_id:016x}', f'host={args.host}', f'tid={args.tid}'],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     print(f'listening on UDP {args.port} as "{args.title}" on "{args.host}", {len(paired)} phone(s) paired; Ctrl-C stops')
     renew()
@@ -137,6 +151,9 @@ def main():
     rumble_sent = 0.0
     last_pair = None   # (client, nonce, reply): the answer to a PAIR that comes again
     last_wrong = None  # the same for the last wrong one
+    game_sent, game_was = 0.0, None
+    fingers = []
+    began = time.monotonic()
 
     def send(kind, payload=b'', to=None):
         nonlocal seq
@@ -206,7 +223,8 @@ def main():
                                 print(f'\nhello from "{name}" at {addr[0]}:{addr[1]}: sides {sides:02b}, device {device}, '
                                       f'features {features:02b}')
                             peer, last_heard = addr, now
-                            send(WELCOME, struct.pack('<BBBB', 0, sides, LIGHTS_P1, 0b11) + string(args.title))
+                            send(WELCOME, struct.pack('<BBBB', 0, sides, LIGHTS_P1, 0b111) + string(args.title))
+                            game_was = None
                             continue
                         if not chal:
                             chal = challenges[client] = (secrets.token_bytes(16), now + 10)
@@ -227,6 +245,12 @@ def main():
                             line.append(f'acc ({ax:+.2f},{ay:+.2f},{az:+.2f}) gyro ({gx:+.2f},{gy:+.2f},{gz:+.2f}) {age} us old')
                         sys.stdout.write('\r' + '  '.join(line)[:170].ljust(170))
                         sys.stdout.flush()
+                    elif kind == TOUCH and addr == peer and len(body) >= 1 and len(body) >= 1 + 5 * body[0]:
+                        last_heard = now
+                        new = [struct.unpack_from('<BHH', body, 1 + 5 * i) for i in range(body[0])]
+                        if new != fingers:   # it comes again while a finger is down
+                            fingers = new
+                            print(f'\ntouch {len(new)}: ' + ' '.join(f'{i}:({x},{y})' for i, x, y in new) if new else '\ntouch: lifted')
                     elif kind == PING and addr == peer:
                         last_heard = now
                         send(PONG, body[:8])
@@ -236,6 +260,13 @@ def main():
             if peer and now - last_heard > 1.0:
                 print('\ncontroller gone: 1 s without a packet')
                 peer = None
+            if peer and (styles or args.players or args.use != 1):   # GAME: on a change and every 2 s
+                game = (args.players, styles[int((now - began) / args.every) % len(styles)] if styles else 0)
+                if game != game_was or now - game_sent >= 2:
+                    if game != game_was and styles:
+                        print(f'\nthe game takes styles {game[1]:#x} now')
+                    send(GAME, struct.pack('<BBBBBxHI', game[0], 0, 1, 1, args.use, 0, game[1]))
+                    game_sent, game_was = now, game
             if peer and args.rumble:
                 if rumble_amp > 0 and now - rumble_sent >= 0.1:
                     send(RUMBLE, rumble_payload(rumble_amp))
@@ -248,7 +279,8 @@ def main():
     finally:
         if peer:
             send(KICK, bytes([KICK_CLOSING]))
-        advert.terminate()
+        if advert:
+            advert.terminate()
 
 
 if __name__ == '__main__':

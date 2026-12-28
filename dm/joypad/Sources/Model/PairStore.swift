@@ -12,7 +12,7 @@ final class PairStore {
         var id: String
         var title: String
         var lastSeen: Date
-        /// How the phone was last held for it ("pair", "left", "right").
+        /// How the phone was held for it, as version 0.2 kept it: now in the game's profile (AppModel moves it there, once).
         var mode: String?
     }
 
@@ -87,15 +87,25 @@ final class PairStore {
         save()
     }
 
-    func mode(gameID: String, on macID: UInt64) -> PadMode? {
-        mac(macID)?.games.first { $0.id == gameID }?.mode.flatMap(PadMode.init(rawValue:))
+    /// Off the list; it comes back when it opens again. Its profile stays.
+    func removeGame(_ gameID: String, on macID: UInt64) {
+        guard let i = macs.firstIndex(where: { $0.id == macID }) else { return }
+        macs[i].games.removeAll { $0.id == gameID }
+        save()
     }
 
-    func setMode(_ mode: PadMode, gameID: String, on macID: UInt64) {
-        guard let i = macs.firstIndex(where: { $0.id == macID }), let j = macs[i].games.firstIndex(where: { $0.id == gameID }),
-              macs[i].games[j].mode != mode.rawValue else { return }
-        macs[i].games[j].mode = mode.rawValue
-        save()
+    /// The modes version 0.2 kept with each game, taken out of here.
+    func takeOldModes() -> [(gameID: String, title: String, mode: PadMode)] {
+        var out: [(gameID: String, title: String, mode: PadMode)] = []
+        for i in macs.indices {
+            for j in macs[i].games.indices {
+                guard let mode = macs[i].games[j].mode.flatMap(PadMode.init(rawValue:)) else { continue }
+                out.append((macs[i].games[j].id, macs[i].games[j].title, mode))
+                macs[i].games[j].mode = nil
+            }
+        }
+        if !out.isEmpty { save() }
+        return out
     }
 
     private func save() {

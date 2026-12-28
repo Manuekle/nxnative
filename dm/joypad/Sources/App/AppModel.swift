@@ -18,7 +18,15 @@ final class GameSession: Identifiable {
     var macID: UInt64?
     /// What the phone remembers the game by (PairStore.Game.id).
     let gameKey: String
+    /// How the phone is held for it now.
     var mode: PadMode
+    /// What the game takes and who plays; nil until it says (an older host never does).
+    var info: GameInfo?
+    /// The game's host takes the touch screen area's fingers; nil until it welcomes the phone.
+    var takesTouch: Bool?
+    /// The player picked a mode the game does not take now: kept until the game asks for other controllers.
+    @ObservationIgnored var forced: PadMode?
+    @ObservationIgnored var follow: Task<Void, Never>?
     var status: LinkStatus = .connecting
     var player: Int?
     var lights: UInt8 = 0
@@ -60,6 +68,10 @@ final class AppModel {
     private(set) var mode: PadMode = .pair
     /// The controller shows without a game, to try it out.
     private(set) var offline = false
+    /// The game whose profile is tried out offline, if any: its key and name.
+    private(set) var offlineGame: ProfileScope = .general
+    /// The motion test is open: the sensors run without a game.
+    private(set) var testingMotion = false
     private(set) var sessions: [GameSession] = []
     private(set) var activeID: String?
     /// What the touch surface reports, for drawing the pressed keys and the stick knobs.
@@ -77,20 +89,37 @@ final class AppModel {
 
     let browser = HostBrowser()
     let store = PairStore()
-    private let motion = MotionSource()
+    let profiles = ProfileStore()
+    let motion = MotionSource()
     private let rumble = RumblePlayer()
-    @ObservationIgnored private var motionWanted = true
+    @ObservationIgnored private var mapper = KeyMapper()
+    /// The keys under the fingers, before the profile's changes.
+    @ObservationIgnored private var touched = InputFrame()
+    /// What the sticks do besides tilting, by stick.
+    @ObservationIgnored private var sticks: [String: StickRule] = [:]
+    /// The stick the phone moves, if the profile has one, and the wheel angle that is straight for it.
+    @ObservationIgnored private var gyro: GyroStick?
+    @ObservationIgnored private var gyroCenter: Double?
+    /// The menu lies over the controller: the phone in the hand steers nothing meanwhile.
+    @ObservationIgnored private var covered = false
+    /// Maps again sixty times a second while something changes without a touch: a stick the phone moves, a turbo key held.
+    @ObservationIgnored private var beatTask: Task<Void, Never>?
+    @ObservationIgnored private var toldNoTouch = false
     @ObservationIgnored private var suspended = false
     @ObservationIgnored private var offlineLights: UInt8 = 0
     /// Games the player left (Back to games): not joined by themselves again until they close and open again.
     @ObservationIgnored private var leftGames: Set<String> = []
     @ObservationIgnored private var attempt: PairAttempt?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    @ObservationIgnored private var sampleTask: Task<Void, Never>?
     /// Linked games the network no longer lists, and since when: let go after 2 s (a browse that is starting over may
     /// list them a moment later).
     @ObservationIgnored private var missing: [String: Date] = [:]
 
     init() {
+        for old in store.takeOldModes() where profiles.games[old.gameID]?.mode == nil {
+            profiles.setMode(old.mode, .game(old.gameID, old.title))
+        }
         browser.onChange = { [weak self] hosts in self?.hostsChanged(hosts) }
         browser.start()
     }
@@ -103,7 +132,40 @@ final class AppModel {
     var lights: UInt8 { offline ? offlineLights : active?.lights ?? 0 }
     var latencyMs: Int? { active?.latencyMs }
     var hostLabel: String { active?.macName ?? "" }
-    var gameTitle: String { active?.title ?? "" }
+    var gameTitle: String {
+        if offline, case .game(_, let title) = offlineGame { return title }
+        return active?.title ?? ""
+    }
+    var info: GameInfo? { active?.info }
+
+    /// Whose settings the controller plays with.
+    var scope: ProfileScope {
+        if offline { return offlineGame }
+        return active.map { .game($0.gameKey, $0.title) } ?? .general
+    }
+    var settings: PadSettings { profiles.settings(scope) }
+    var builtIn: BuiltInProfile? { scope.gameKey.flatMap { BuiltInProfile.named($0) } }
+
+    /// The players the game takes: what it says, or what its built-in profile knows.
+    var playerLimit: Int? {
+        if let known = builtIn?.players { return known }
+        guard let info else { return nil }
+        return info.wanted > 1 ? info.wanted : info.slots > 0 ? info.slots : nil
+    }
+
+    /// A line about the players, under the phone's own.
+    var playersText: String? {
+        guard !offline, active != nil else { return nil }
+        if let info, info.use == .unused {
+            return String(localized: "This game has no place for another player now. NX Pad stays ready.")
+        }
+        var parts: [String] = []
+        if let phones = info?.phones, phones > 1 { parts.append(String(localized: "\(phones) phones")) }
+        if let limit = playerLimit { parts.append(limit == 1 ? String(localized: "one-player game") : String(localized: "up to \(limit) players")) }
+        guard !parts.isEmpty else { return nil }
+        let text = parts.joined(separator: " · ")
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
 
     var statusText: String {
         if offline { return String(localized: "Offline test") }
@@ -152,7 +214,7 @@ final class AppModel {
         let id = "address:\(text)"
         connectNotice = nil
         if sessions.first(where: { $0.id == id }) == nil {
-            let s = GameSession(id: id, endpoint: endpoint, title: text, macName: text, macID: nil, gameKey: text, mode: defaultMode)
+            let s = GameSession(id: id, endpoint: endpoint, title: text, macName: text, macID: nil, gameKey: text, mode: profiles.settings(text).mode)
             sessions.append(s)
             start(s)
         }
@@ -161,14 +223,13 @@ final class AppModel {
         return true
     }
 
-    func startOffline(mode: PadMode) {
+    /// The controller without a game: as the general settings have it, or as a game's profile does.
+    func startOffline(_ scope: ProfileScope = .general) {
         endAllSessions()
         offline = true
-        self.mode = mode
+        offlineGame = scope
         offlineLights = Self.defaultLights(0)
-        frame = InputFrame()
-        motion.setMode(mode)
-        rumble.setMode(mode)
+        hold(profiles.settings(scope).mode)
         enterController()
     }
 
@@ -177,8 +238,9 @@ final class AppModel {
         for s in sessions { leftGames.insert(s.id) }
         endAllSessions()
         offline = false
+        offlineGame = .general
         suspended = false
-        frame = InputFrame()
+        clearInput()
         screen = .connect
         motion.stop()
         rumble.stop()
@@ -201,7 +263,7 @@ final class AppModel {
 
     // MARK: Pairing
 
-    /// The six digits a Mac's Pair iPhone… window shows: sent to every game on the network.
+    /// The six digits a Mac's Pair Phone… window shows: sent to every game on the network.
     func pair(code: String) {
         let digits = code.filter(\.isNumber)
         guard digits.count == 6 else { return }
@@ -251,7 +313,7 @@ final class AppModel {
             guard let mac = h.macID, macID == nil || mac == macID else { continue }
             targets.append(PairAttempt.Target(endpoint: h.endpoint, host: mac))
         }
-        // A Mac that never paired a phone starts listening when its Pair iPhone… window opens: its game may take a moment to show up
+        // A Mac that never paired a phone starts listening when its Pair Phone… window opens: its game may take a moment to show up
         if targets.isEmpty, waited < 4 {
             Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -288,55 +350,157 @@ final class AppModel {
             pairState = .failed(renewed ? String(localized: "Wrong code. After too many tries the Mac shows a new one: type that one.")
                                         : String(localized: "Wrong code. Check the numbers on the Mac."))
         case .closed:
-            pairState = .failed(String(localized: "No pairing window is open. In the game on your Mac, choose Controllers > Pair iPhone…, then type the code it shows."))
+            pairState = .failed(String(localized: "No pairing window is open. In the game on your Mac, choose Controllers > Pair Phone…, then type the code it shows."))
         case .noAnswer:
-            pairState = .failed(String(localized: "No Mac answered. Open a game on your Mac and its Controllers > Pair iPhone… window, on the same Wi-Fi as this iPhone."))
+            pairState = .failed(String(localized: "No Mac answered. Open a game on your Mac and its Controllers > Pair Phone… window, on the same Wi-Fi as this phone."))
         }
     }
 
     // MARK: While playing
 
     func update(_ newFrame: InputFrame) {
-        frame = newFrame
-        guard !offline, let active else { return }
-        active.link.push(Self.snapshot(of: newFrame, mode: mode))
+        touched = newFrame
+        send()
     }
 
+    /// What the fingers hold and the phone's own motion, to the screen and the game.
+    private func send() {
+        let out = mapper.map(touched.keys, time: ProcessInfo.processInfo.systemUptime)
+        var new = InputFrame(keys: out.shown, leftStick: touched.leftStick, rightStick: touched.rightStick, touches: touched.touches, shifted: out.shifted)
+        var sent = new   // the screen draws the thumb's own tilt, the game gets what the stick's rule makes of it
+        var pressed: Set<PadButton> = []
+        for side in Side.allCases {
+            guard let rule = sticks[side.id] else { continue }
+            let (stick, buttons) = rule.apply(new[side], mode: mode)
+            sent[side] = stick
+            pressed.formUnion(buttons)
+        }
+        if let gyro, let tilt = tilt(gyro, held: out.held.union(pressed)) {
+            let side = gyro.side(mode)
+            new[side] = GyroMath.add(new[side], tilt)
+            sent[side] = GyroMath.add(sent[side], tilt)
+        }
+        if new != frame { frame = new }
+        motion.setShake(out.shake)
+        beat(while: screen == .controller && !suspended && (out.beats || (gyro != nil && !covered)))
+        guard !offline, let active else { return }
+        active.link.push(PadSnapshot(buttons: out.buttons.union(pressed), leftStick: sent.leftStick, rightStick: sent.rightStick, mode: mode))
+        active.link.push(touches: new.touches)
+    }
+
+    /// The tilt the phone gives a stick now; nil while it gives none. A wheel is straight when level, or where the phone is as the
+    /// button it waits for goes down.
+    private func tilt(_ gyro: GyroStick, held: Set<PadButton>) -> CGVector? {
+        let button = gyro.hold.flatMap(PadButton.init(rawValue:))
+        guard !covered, button.map(held.contains) ?? true else {
+            gyroCenter = nil
+            return nil
+        }
+        let now = motion.reading()
+        let center = gyroCenter ?? (button == nil ? 0 : GyroMath.wheelAngle(gravity: now.gravity))
+        gyroCenter = center
+        return GyroMath.tilt(gyro, gravity: now.gravity, rate: now.rot, center: center)
+    }
+
+    private func beat(while on: Bool) {
+        if !on {
+            beatTask?.cancel()
+            beatTask = nil
+        } else if beatTask == nil {
+            beatTask = Task { [weak self] in
+                while true {
+                    try? await Task.sleep(nanoseconds: 16_000_000)
+                    guard !Task.isCancelled, let self else { return }
+                    self.send()
+                }
+            }
+        }
+    }
+
+    /// The menu or the layout editor opened over the controller, or closed.
+    func setCovered(_ on: Bool) {
+        covered = on
+        if screen == .controller { send() }
+    }
+
+    /// A touch screen area for a game whose host takes none: say why it does nothing, once.
+    private func checkTouch() {
+        let none = settings.custom(mode).touchScreen && !offline && active?.takesTouch == false
+        if none, !toldNoTouch { showNotice(String(localized: "This game's app was built before the touch screen area, and takes no touches from it")) }
+        toldNoTouch = none
+    }
+
+    /// The player chose how to hold the phone: kept for this game, whatever the others have.
     func setMode(_ newMode: PadMode) {
-        guard newMode != mode else { return }
+        profiles.setMode(newMode, scope)
+        guard let active, !offline else { return hold(newMode) }
+        let styles = active.info?.styles ?? 0
+        active.forced = styles == 0 || newMode.fits(styles) ? nil : newMode
+        setMode(newMode, of: active)
+    }
+
+    private func setMode(_ newMode: PadMode, of s: GameSession) {
+        guard newMode != s.mode else { return }
+        s.mode = newMode
+        if s.id == activeID { hold(newMode) }
+        s.link.setSides(newMode.sides)
+    }
+
+    /// The controller on the screen, its sensors and its buzz as `newMode`.
+    private func hold(_ newMode: PadMode) {
         mode = newMode
-        UserDefaults.standard.set(newMode.rawValue, forKey: SettingsKey.mode)
-        frame = InputFrame()
+        clearInput()
         motion.setMode(newMode)
         rumble.setMode(newMode)
-        guard !offline, let active else { return }
-        active.mode = newMode
-        if let mac = active.macID { store.setMode(newMode, gameID: active.gameKey, on: mac) }
-        active.link.setSides(newMode.sides)
+        applySettings()
+    }
+
+    private func clearInput() {
+        mapper.release()
+        touched = InputFrame()
+        frame = InputFrame()
+        gyroCenter = nil
+        motion.setShake(false)
+    }
+
+    /// The settings of the game on the screen changed, or another game is on it.
+    func applySettings() {
+        let s = settings
+        mapper.configure(s.custom(mode), mode: mode)
+        sticks = s.custom(mode).sticks
+        if gyro != s.custom(mode).gyro {
+            gyro = s.custom(mode).gyro
+            gyroCenter = nil
+        }
+        rumble.configure(enabled: s.rumble, strength: s.rumbleStrength, tuning: s.tuning)
+        updateMotion()
+        checkTouch()
+        if screen == .controller { send() }
     }
 
     func setOrientation(_ orientation: UIInterfaceOrientation) {
         motion.setOrientation(orientation)
     }
 
-    func setMotion(enabled: Bool) {
-        motionWanted = enabled
+    func setTestingMotion(_ on: Bool) {
+        testingMotion = on
         updateMotion()
     }
 
-    func setRumble(enabled: Bool, strength: Double) {
-        rumble.configure(enabled: enabled, strength: Float(strength))
-    }
-
-    func testRumble() {
-        let buzz = Vibration(ampLow: 0.8, freqLow: 160, ampHigh: 0.6, freqHigh: 320)
-        rumble.play(RumbleFrame(motors: [buzz, buzz]))
-        let rumble = self.rumble
-        Task {
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            rumble.play(.silent)
+    /// Something to feel, with the settings of `scope`.
+    func testRumble(_ sample: RumblePlayer.Sample, _ scope: ProfileScope) {
+        let s = profiles.settings(scope)
+        rumble.configure(enabled: true, strength: s.rumbleStrength, tuning: s.tuning)
+        rumble.play(sample)
+        sampleTask?.cancel()
+        sampleTask = Task { [weak self] in   // then the game's own again, once the longest sample is over
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            guard !Task.isCancelled else { return }
+            self?.applySettings()
         }
     }
+
+    var canRumble: Bool { rumble.supported }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
         switch phase {
@@ -355,16 +519,13 @@ final class AppModel {
             suspended = false
             for s in sessions { s.link.resume() }
             updateMotion()
+            if screen == .controller { send() }
         default:
             break
         }
     }
 
     // MARK: Sessions
-
-    private var defaultMode: PadMode {
-        UserDefaults.standard.string(forKey: SettingsKey.mode).flatMap(PadMode.init(rawValue:)) ?? .pair
-    }
 
     private var autoJoin: Bool {
         UserDefaults.standard.object(forKey: SettingsKey.autoJoin) as? Bool ?? true
@@ -373,13 +534,19 @@ final class AppModel {
     /// The games on the network changed: remember the paired Macs' games, let go of the games that closed, and join the
     /// paired ones that opened (showing the controller when the phone was waiting on the games screen).
     private func hostsChanged(_ hosts: [HostBrowser.Host]) {
+        guard browser.isBrowsing else { return }   // the list of a stopped browser is empty: no game closed, and those left stay left
         let ids = Set(hosts.map(\.id))
         leftGames.formIntersection(ids)
         for h in hosts {
             if let mac = h.macID, store.mac(mac) != nil { store.saw(gameID: h.gameKey, title: h.displayTitle, on: mac, macName: h.macName) }
         }
         for s in sessions where !s.id.hasPrefix("address:") {
-            if ids.contains(s.id) { missing[s.id] = nil } else if missing[s.id] == nil { missing[s.id] = Date() }
+            if ids.contains(s.id) {
+                // Gone and back: it opened again, perhaps on another port
+                if missing.removeValue(forKey: s.id) != nil { s.link.reconnect() }
+            } else if missing[s.id] == nil {
+                missing[s.id] = Date()
+            }
         }
         if !missing.isEmpty {
             Task { [weak self] in
@@ -414,7 +581,7 @@ final class AppModel {
 
     @discardableResult
     private func startSession(_ host: HostBrowser.Host) -> GameSession {
-        let mode = host.macID.flatMap { store.mode(gameID: host.gameKey, on: $0) } ?? defaultMode
+        let mode = profiles.settings(host.gameKey).mode   // the player's for this game, or its built-in profile's
         let s = GameSession(id: host.id, endpoint: host.endpoint, title: host.displayTitle, macName: host.macName ?? host.name,
                             macID: host.macID, gameKey: host.gameKey, mode: mode)
         sessions.append(s)
@@ -445,19 +612,17 @@ final class AppModel {
         guard let s = sessions.first(where: { $0.id == id }) else { return }
         if let old = active, old.id != id {
             old.link.push(PadSnapshot())
+            old.link.push(touches: [])
             old.link.setMotion(nil)
             old.shown.withLock { $0 = false }
             rumble.play(.silent)
         }
         activeID = id
         offline = false
+        offlineGame = .general
         s.shown.withLock { $0 = true }
         s.link.setMotion(motion)
-        frame = InputFrame()
-        mode = s.mode
-        motion.setMode(mode)
-        rumble.setMode(mode)
-        updateMotion()
+        hold(s.mode)
     }
 
     private func endSession(_ id: String, notice: String?) {
@@ -465,6 +630,7 @@ final class AppModel {
         let s = sessions.remove(at: i)
         missing[id] = nil
         s.shown.withLock { $0 = false }
+        s.follow?.cancel()
         s.link.disconnect()
         guard id == activeID else { return }
         activeID = nil
@@ -484,6 +650,7 @@ final class AppModel {
     private func endAllSessions() {
         for s in sessions {
             s.shown.withLock { $0 = false }
+            s.follow?.cancel()
             s.link.disconnect()
         }
         sessions.removeAll()
@@ -497,8 +664,10 @@ final class AppModel {
     }
 
     private func updateMotion() {
-        // Only a game on the other end reads the phone's motion.
-        if motionWanted, screen == .controller, !offline, !suspended, active != nil {
+        // Only a game on the other end reads the phone's motion, the motion test, or a stick the phone moves.
+        motion.setSending(settings.motion)
+        let game = settings.motion && !offline && active != nil
+        if !suspended, testingMotion || (screen == .controller && (game || gyro != nil)) {
             motion.start()
         } else {
             motion.stop()
@@ -520,15 +689,23 @@ final class AppModel {
         case .status(let newStatus):
             s.status = newStatus
             if newStatus != .connected { s.latencyMs = nil }
+            if newStatus == .lost || newStatus == .connecting { s.info = nil }
         case .welcome(let welcome):
             // 255: the game takes a controller at its first button press (Press a button to join)
             s.player = welcome.player < 8 ? welcome.player : nil
             s.lights = welcome.lights != 0 ? welcome.lights : (s.player.map { Self.defaultLights($0) } ?? 0)
             if !welcome.title.isEmpty { s.title = welcome.title }
+            s.takesTouch = Wire.Features(rawValue: welcome.flags).contains(.touch)
+            if s.id == activeID { checkTouch() }
         case .lights(let newLights):
             s.lights = newLights
         case .latency(let ms):
             s.latencyMs = ms
+        case .game(let info):
+            let styles = s.info?.styles
+            s.info = info
+            if styles != info.styles { s.forced = nil }
+            followGame(s)
         case .needKey(let mac):
             if let key = store.key(for: mac) {
                 s.macID = mac
@@ -543,41 +720,41 @@ final class AppModel {
         }
     }
 
+    /// The game says which controllers it takes: hold the phone as one of them, as the player prefers when that is one. A
+    /// moment later, as games change their mind a few times while a screen opens.
+    private func followGame(_ s: GameSession) {
+        s.follow?.cancel()
+        s.follow = nil
+        guard let mode = wantedMode(s), mode != s.mode else { return }
+        s.follow = Task { [weak self, weak s] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled, let self, let s, let mode = self.wantedMode(s), mode != s.mode else { return }
+            self.setMode(mode, of: s)
+            guard s.id == self.activeID else { return }
+            switch mode {
+            case .pair: self.showNotice(String(localized: "The game takes a Joy-Con pair now"))
+            case .left: self.showNotice(String(localized: "The game takes one Joy-Con now: the left one, held sideways"))
+            case .right: self.showNotice(String(localized: "The game takes one Joy-Con now: the right one, held sideways"))
+            }
+        }
+    }
+
+    private func wantedMode(_ s: GameSession) -> PadMode? {
+        let settings = profiles.settings(s.gameKey)
+        guard settings.follow, s.forced == nil, let info = s.info else { return nil }
+        return PadMode.following(settings.mode, styles: info.styles)
+    }
+
     private func notPaired(_ s: GameSession, mac: UInt64?) {
         let name = s.macName
         endSession(s.id, notice: nil)
         for other in sessions where mac != nil && other.macID == mac { endSession(other.id, notice: nil) }
         pairingFor = name
-        pairState = .failed(String(localized: "This Mac does not know this iPhone (any more). Pair it again with the code the Mac shows."))
+        pairState = .failed(String(localized: "This Mac does not know this phone (any more). Pair it again with the code the Mac shows."))
         showPairing = true
     }
 
     // MARK: Helpers
-
-    /// What the fingers hold, as the Joy-Cons report it: each one's NpadButtons, and its stick in the upright
-    /// Joy-Con's frame. A Joy-Con drawn sideways has its stick turned back a quarter (dm/host/pad_jc1.h's
-    /// jc1_sideways_stick, undone).
-    nonisolated static func snapshot(of frame: InputFrame, mode: PadMode) -> PadSnapshot {
-        var s = PadSnapshot()
-        for button in frame.buttons {
-            if let bit = button.npadBit {
-                if button.side == .left { s.leftButtons |= bit } else { s.rightButtons |= bit }
-            }
-            if let bit = button.extraBit { s.extras |= bit }
-        }
-        switch mode {
-        case .pair:
-            s.leftStick = StickValue(frame.leftStick)
-            s.rightStick = StickValue(frame.rightStick)
-        case .left:
-            let v = frame.leftStick
-            s.leftStick = StickValue(CGVector(dx: v.dy, dy: -v.dx))
-        case .right:
-            let v = frame.rightStick
-            s.rightStick = StickValue(CGVector(dx: -v.dy, dy: v.dx))
-        }
-        return s
-    }
 
     /// The Switch's player light patterns, players 1 to 8.
     nonisolated static func defaultLights(_ player: Int) -> UInt8 {

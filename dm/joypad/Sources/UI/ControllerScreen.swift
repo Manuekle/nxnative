@@ -4,36 +4,28 @@ import UIKit
 /// The controller itself, full screen.
 struct ControllerScreen: View {
     @Environment(AppModel.self) private var model
-    @AppStorage(SettingsKey.theme) private var themeID = PadTheme.defaultID
-    @AppStorage(SettingsKey.deadzone) private var deadzone = 0.12
-    @AppStorage(SettingsKey.floatingSticks) private var floatingSticks = false
-    @AppStorage(SettingsKey.pressHaptics) private var pressHaptics = true
-    @AppStorage(SettingsKey.motion) private var motion = true
-    @AppStorage(SettingsKey.rumble) private var rumble = true
-    @AppStorage(SettingsKey.rumbleStrength) private var rumbleStrength = 1.0
-    @AppStorage(SettingsKey.controlScale) private var controlScale = 1.0
     @State private var showMenu = false
 
     var body: some View {
-        let theme = PadTheme.named(themeID)
+        let settings = model.settings
+        let theme = PadTheme.named(settings.theme)
         GeometryReader { geo in
-            let layout = PadLayout.make(mode: model.mode, size: geo.size, insets: Self.safeInsets(geo.safeAreaInsets), scale: CGFloat(controlScale),
-                                        switcher: model.sessions.count > 1)
+            let layout = PadLayout.make(mode: model.mode, size: geo.size, insets: Self.safeInsets(geo.safeAreaInsets), scale: CGFloat(settings.scale),
+                                        switcher: model.sessions.count > 1, custom: settings.custom(model.mode))
             ZStack(alignment: .topLeading) {
                 if theme.light { WiiStripes() } else { theme.backdrop }
                 PadBodiesView(layout: layout, theme: theme)
-                PadControlsLayer(layout: layout, theme: theme)
                 PlayerLightsView(lights: model.lights, color: theme.led, light: theme.light)
                     .position(layout.lightsCenter)
                 StatusView(width: layout.statusWidth, theme: theme)
                     .position(layout.statusCenter)
+                PadControlsLayer(layout: layout, theme: theme)   // over them: the touch screen area lies in the middle too
                 TouchSurface(layout: layout,
-                             options: TouchOptions(deadzone: CGFloat(deadzone), floating: floatingSticks, pressHaptics: pressHaptics),
+                             options: TouchOptions(deadzone: CGFloat(settings.deadzone), floating: settings.floatingSticks, pressHaptics: settings.pressHaptics),
                              onFrame: { model.update($0) },
                              onAction: { action in
                                  if action == .switchGame { model.switchToNextGame() } else { showMenu = true }
-                             },
-                             onOrientation: { model.setOrientation($0) })
+                             })
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
@@ -42,15 +34,16 @@ struct ControllerScreen: View {
         .sheet(isPresented: $showMenu) {
             MenuSheet()
         }
-        .onChange(of: motion, initial: true) { _, on in
-            model.setMotion(enabled: on)
+        .onChange(of: settings) { _, _ in
+            model.applySettings()
         }
-        .onChange(of: rumble, initial: true) { _, _ in
-            model.setRumble(enabled: rumble, strength: rumbleStrength)
+        .onAppear { model.setCovered(false) }
+        .onChange(of: showMenu) { _, open in
+            model.setCovered(open)
         }
-        .onChange(of: rumbleStrength) { _, _ in
-            model.setRumble(enabled: rumble, strength: rumbleStrength)
-        }
+        // A profile tried without its game, from this menu: the controller it is about shows
+        .onChange(of: model.offlineGame) { _, _ in showMenu = false }
+        .onChange(of: model.offline) { _, _ in showMenu = false }
     }
 }
 
@@ -97,6 +90,12 @@ private struct StatusView: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(theme.statusMuted)
                     .lineLimit(2)
+            }
+            if let players = model.playersText {
+                Text(players)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(model.info?.use == .unused ? (theme.light ? Wii.red : Color(hex: 0xFF9A8C)) : theme.statusMuted)
+                    .lineLimit(4)
             }
             if let notice = model.notice {
                 Text(notice)

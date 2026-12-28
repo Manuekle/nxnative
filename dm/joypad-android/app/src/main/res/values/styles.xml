@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_blue">#00A8F3</color>
+    <style name="Theme.NXPad" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#E9EAEC</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27" xmlns:tools="http://schemas.android.com/tools">shortEdges</item>
+        <item name="android:colorAccent">#34BEED</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="29" xmlns:tools="http://schemas.android.com/tools">false</item>
+    </style>
+</resources>

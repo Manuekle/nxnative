@@ -4,6 +4,15 @@ import UIKit
 /// The phone's gyro and accelerometer at 100 Hz, turned into the upright frame of the Joy-Con(s) the screen stands for,
 /// buffered until the link takes them. No permission prompt: device motion needs none.
 final class MotionSource: @unchecked Sendable {
+    /// The newest sample in the picture's frame, for the motion test and a stick the phone moves, and how many came in.
+    struct Reading: Sendable {
+        var acc = SIMD3<Float>(0, 0, -1)
+        /// The part of it that is gravity: a jolt does not turn a steering wheel.
+        var gravity = SIMD3<Float>(0, 0, -1)
+        var rot = SIMD3<Float>()
+        var count = 0
+    }
+
     private let manager = CMMotionManager()
     private let queue: OperationQueue = {
         let q = OperationQueue()
@@ -16,43 +25,101 @@ final class MotionSource: @unchecked Sendable {
     private let lock = NSLock()
     // Guarded by `lock`.
     private var pending: [MotionSample] = []
-    private var orientation = UIInterfaceOrientation.landscapeRight.rawValue
+    private var landscapeRight = true
     private var mode: PadMode = .pair
+    private var shaker = Shaker()
+    private var latest = Reading()
+    private var lastNs: UInt64 = 0
+    private var sending = true
     // Main actor only.
     private var running = false
+#if targetEnvironment(simulator)
+    private var pretend: DispatchSourceTimer?
+#endif
 
-    var isAvailable: Bool { manager.isDeviceMotionAvailable }
+    /// The Simulator has no sensors: it swings slowly instead, so the motion test and a stand-in game have something to show.
+    static let isPretend: Bool = {
+#if targetEnvironment(simulator)
+        true
+#else
+        false
+#endif
+    }()
+
+    var isAvailable: Bool { manager.isDeviceMotionAvailable || Self.isPretend }
 
     func start() {
-        guard !running, manager.isDeviceMotionAvailable else { return }
+        guard !running, isAvailable else { return }
         running = true
+#if targetEnvironment(simulator)
+        let t = DispatchSource.makeTimerSource(queue: .global(qos: .userInteractive))
+        t.schedule(deadline: .now(), repeating: .milliseconds(10))
+        t.setEventHandler { [weak self] in
+            let now = DispatchTime.now().uptimeNanoseconds
+            let s = Double(now) / 1e9
+            let angle = 0.6 * sin(s * 1.3), speed = 0.6 * 1.3 * cos(s * 1.3)
+            let acc = SIMD3(Float(sin(angle)), Float(-0.5 * cos(angle)), Float(-0.8 * cos(angle)))
+            self?.add(picture: acc, gravity: acc, SIMD3(0, 0, Float(speed)), now)
+        }
+        t.resume()
+        pretend = t
+#else
         manager.deviceMotionUpdateInterval = 1.0 / 100
         manager.startDeviceMotionUpdates(to: queue) { [weak self] motion, _ in
             guard let self, let motion else { return }
             self.add(motion)
         }
+#endif
     }
 
     func stop() {
         guard running else { return }
         running = false
+#if targetEnvironment(simulator)
+        pretend?.cancel()
+        pretend = nil
+#else
         manager.stopDeviceMotionUpdates()
-        lock.withLock { pending.removeAll() }
+#endif
+        lock.withLock {
+            pending.removeAll()
+            lastNs = 0
+        }
     }
 
     func setOrientation(_ o: UIInterfaceOrientation) {
-        lock.withLock { orientation = o.rawValue }
+        lock.withLock { landscapeRight = o != .landscapeLeft }
     }
 
     func setMode(_ m: PadMode) {
         lock.withLock { mode = m }
     }
 
-    /// The samples since the last call, the newest `max` of them.
+    /// The Shake key went down or up.
+    func setShake(_ on: Bool) {
+        let now = Double(DispatchTime.now().uptimeNanoseconds) / 1e9
+        lock.withLock { shaker.set(on, time: now) }
+    }
+
+    /// Whether the game gets the phone's motion; without it only a shake goes out (the motion test runs the sensors either way).
+    func setSending(_ on: Bool) {
+        lock.withLock { sending = on }
+    }
+
+    func reading() -> Reading { lock.withLock { latest } }
+
+    /// The samples since the last call, the newest `max` of them. A shake goes on without a sensor too (motion off, or none).
     func drain(max count: Int) -> [MotionSample] {
+        let now = DispatchTime.now().uptimeNanoseconds
         lock.lock()
         defer { lock.unlock() }
-        guard !pending.isEmpty else { return [] }
+        if shaker.active(Double(now) / 1e9), !sending || now > lastNs + 50_000_000 {
+            return [sample(SIMD3(0, 0, -1), SIMD3(), now)]
+        }
+        guard sending, !pending.isEmpty else {
+            pending.removeAll(keepingCapacity: true)
+            return []
+        }
         let out = Array(pending.suffix(count))
         pending.removeAll(keepingCapacity: true)
         return out
@@ -64,35 +131,27 @@ final class MotionSource: @unchecked Sendable {
         let acc = SIMD3<Float>(Float(m.gravity.x + m.userAcceleration.x),
                                Float(m.gravity.y + m.userAcceleration.y),
                                Float(m.gravity.z + m.userAcceleration.z))
+        let gravity = SIMD3<Float>(Float(m.gravity.x), Float(m.gravity.y), Float(m.gravity.z))
         let rot = SIMD3<Float>(Float(m.rotationRate.x), Float(m.rotationRate.y), Float(m.rotationRate.z))
-        let time = UInt64(max(0, m.timestamp) * 1_000_000_000)
+        let right = lock.withLock { landscapeRight }
+        add(picture: MotionFrame.phoneToPicture(acc, landscapeRight: right), gravity: MotionFrame.phoneToPicture(gravity, landscapeRight: right),
+            MotionFrame.phoneToPicture(rot, landscapeRight: right),
+            UInt64(max(0, m.timestamp) * 1_000_000_000))
+    }
+
+    private func add(picture acc: SIMD3<Float>, gravity: SIMD3<Float>, _ rot: SIMD3<Float>, _ time: UInt64) {
         lock.lock()
         defer { lock.unlock() }
-        let a = Self.pictureToJoyCon(Self.phoneToPicture(acc, orientation), mode)
-        let w = Self.pictureToJoyCon(Self.phoneToPicture(rot, orientation), mode)
-        pending.append(MotionSample(timeNs: time, acc: a, rot: w))
+        latest = Reading(acc: acc, gravity: gravity, rot: rot, count: latest.count + 1)
+        lastNs = time
+        pending.append(sample(acc, rot, time))
         if pending.count > 16 { pending.removeFirst(pending.count - 16) }
     }
 
-    /// The phone's hardware frame (portrait: x right, y up, z out of the screen) turned into the picture's for the
-    /// interface orientation, as dm/host/motion_fusion.h's motion_phone_to_switch does.
-    static func phoneToPicture(_ v: SIMD3<Float>, _ orientation: Int) -> SIMD3<Float> {
-        switch orientation {
-        case UIInterfaceOrientation.landscapeRight.rawValue: return SIMD3(-v.y, v.x, v.z)
-        case UIInterfaceOrientation.landscapeLeft.rawValue: return SIMD3(v.y, -v.x, v.z)
-        case UIInterfaceOrientation.portraitUpsideDown.rawValue: return SIMD3(-v.x, -v.y, v.z)
-        default: return v
-        }
-    }
-
-    /// The picture's frame turned into the upright Joy-Con's. A pair is held upright, faces to the player: the picture's
-    /// frame as it is. One Joy-Con is held sideways, the left one turned a quarter counterclockwise and the right one a
-    /// quarter clockwise: dm/host/pad_jc1.h's jc1_sideways_vec, undone.
-    static func pictureToJoyCon(_ v: SIMD3<Float>, _ mode: PadMode) -> SIMD3<Float> {
-        switch mode {
-        case .pair: return v
-        case .left: return SIMD3(v.y, -v.x, v.z)
-        case .right: return SIMD3(-v.y, v.x, v.z)
-        }
+    /// In the picture's frame in, the shake added, in the Joy-Con's out. Called with `lock` held.
+    private func sample(_ acc: SIMD3<Float>, _ rot: SIMD3<Float>, _ time: UInt64) -> MotionSample {
+        let shake = shaker.offset(time: Double(time) / 1e9)
+        return MotionSample(timeNs: time, acc: MotionFrame.pictureToJoyCon(acc + SIMD3(shake.acc, 0, 0), mode),
+                            rot: MotionFrame.pictureToJoyCon(rot + SIMD3(0, 0, shake.rot), mode))
     }
 }

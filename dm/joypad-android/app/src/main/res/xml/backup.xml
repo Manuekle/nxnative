@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later: the settings and the games' profiles go into a backup, the pairings never (model/PairStore.kt). -->
+<data-extraction-rules>
+    <cloud-backup><include domain="sharedpref" path="settings.xml" /></cloud-backup>
+    <device-transfer><include domain="sharedpref" path="settings.xml" /></device-transfer>
+</data-extraction-rules>

@@ -9,6 +9,7 @@ enum Wire {
     static let defaultPort: UInt16 = 48620
     static let serviceType = "_nxpad._udp"
     static let maxMotionSamples = 4
+    static let maxTouches = 10
 
     enum Kind: UInt8 {
         // phone to host
@@ -17,6 +18,7 @@ enum Wire {
         case bye = 0x03
         case ping = 0x04
         case pair = 0x05
+        case touch = 0x06
         // host to phone
         case welcome = 0x81
         case rumble = 0x82
@@ -25,6 +27,7 @@ enum Wire {
         case kick = 0x85
         case paired = 0x86
         case challenge = 0x87
+        case game = 0x88
     }
 
     /// What the phone pretends to be. Joy-Con 2 (C button, mouse sensor) would be 2.
@@ -36,6 +39,8 @@ enum Wire {
         let rawValue: UInt8
         static let motion = Features(rawValue: 1 << 0)
         static let rumble = Features(rawValue: 1 << 1)
+        /// In WELCOME's flags only: the host takes TOUCH.
+        static let touch = Features(rawValue: 1 << 2)
     }
 
     enum KickReason: UInt8 {
@@ -69,6 +74,7 @@ enum Wire {
         case kick(UInt8)
         case paired(PairedReply)
         case challenge(host: UInt64, nonce: Data)
+        case game(GameInfo)
     }
 
     // MARK: Phone to host
@@ -128,6 +134,19 @@ enum Wire {
         return w.data
     }
 
+    /// The whole set of fingers on the touch screen area; none lifts them all.
+    static func touch(seq: UInt32, _ points: [TouchPoint]) -> Data {
+        var w = WireWriter(kind: .touch, seq: seq)
+        let sent = points.prefix(maxTouches)
+        w.u8(UInt8(sent.count))
+        for p in sent {
+            w.u8(p.id)
+            w.u16(p.x)
+            w.u16(p.y)
+        }
+        return w.data
+    }
+
     static func ping(seq: UInt32, nowNs: UInt64) -> Data {
         var w = WireWriter(kind: .ping, seq: seq)
         w.u64(nowNs)
@@ -175,7 +194,12 @@ enum Wire {
         case .challenge:
             guard let host = r.u64(), let nonce = r.bytes(16) else { return nil }
             return .challenge(host: host, nonce: nonce)
-        case .hello, .input, .bye, .ping, .pair:
+        case .game:
+            guard let slots = r.u8(), let wanted = r.u8(), let playing = r.u8(), let phones = r.u8(), let use = r.u8(),
+                  r.bytes(3) != nil, let styles = r.u32() else { return nil }
+            return .game(GameInfo(slots: Int(slots), wanted: Int(wanted), playing: Int(playing), phones: Int(phones),
+                                  use: GameInfo.Use(rawValue: use) ?? .unused, styles: styles))
+        case .hello, .input, .bye, .ping, .pair, .touch:
             return nil
         }
     }
@@ -257,6 +281,52 @@ struct PadSnapshot: Equatable, Sendable {
     var rightStick = StickValue()
     /// Bit 0 Home, bit 1 Capture.
     var extras: UInt8 = 0
+}
+
+extension PadSnapshot {
+    /// What the keys send, as the Joy-Cons report it: each one's NpadButtons, and its stick in the upright Joy-Con's frame.
+    /// A Joy-Con drawn sideways has its stick turned back a quarter (dm/host/pad_jc1.h's jc1_sideways_stick, undone).
+    init(buttons: Set<PadButton>, leftStick: CGVector, rightStick: CGVector, mode: PadMode) {
+        self.init()
+        for button in buttons {
+            if let bit = button.npadBit {
+                if button.side == .left { leftButtons |= bit } else { rightButtons |= bit }
+            }
+            if let bit = button.extraBit { extras |= bit }
+        }
+        switch mode {
+        case .pair:
+            self.leftStick = StickValue(leftStick)
+            self.rightStick = StickValue(rightStick)
+        case .left:
+            self.leftStick = StickValue(CGVector(dx: leftStick.dy, dy: -leftStick.dx))
+        case .right:
+            self.rightStick = StickValue(CGVector(dx: -rightStick.dy, dy: rightStick.dx))
+        }
+    }
+}
+
+/// What the game takes and who plays (GAME): sent after WELCOME, on every change and every 2 s. A host from before it never does.
+struct GameInfo: Equatable, Sendable {
+    enum Use: UInt8, Sendable {
+        /// The game has no place for this phone's player.
+        case unused = 0
+        case plays = 1
+        /// The game takes one player, and this phone plays as that one too.
+        case feedsFirst = 2
+    }
+
+    /// Players the game supports, 0 while it has not said.
+    var slots = 0
+    /// Players its controller screen last asked for, 0 for none.
+    var wanted = 0
+    /// Players the game sees now.
+    var playing = 0
+    /// Phones linked to this game.
+    var phones = 0
+    var use = Use.plays
+    /// The controllers it takes now, nn::hid::NpadStyleTag bits; 0 while it has not said.
+    var styles: UInt32 = 0
 }
 
 /// One six-axis sample in the upright frame of the Joy-Con(s) the phone stands for:

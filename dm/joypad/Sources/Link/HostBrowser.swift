@@ -39,6 +39,8 @@ final class HostBrowser {
 
     private(set) var hosts: [Host] = []
     private(set) var problem: String?
+    /// Whether `hosts` is what the network shows now; a stopped browser's empty list says nothing about which games closed.
+    var isBrowsing: Bool { browser != nil }
     /// Every change of the list, on the main actor.
     @ObservationIgnored var onChange: (([Host]) -> Void)?
     @ObservationIgnored private var browser: NWBrowser?

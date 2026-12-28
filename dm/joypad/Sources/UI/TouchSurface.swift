@@ -17,7 +17,6 @@ struct TouchSurface: UIViewRepresentable {
     let options: TouchOptions
     let onFrame: (InputFrame) -> Void
     let onAction: (PadAction) -> Void
-    let onOrientation: (UIInterfaceOrientation) -> Void
 
     func makeUIView(context: Context) -> TouchSurfaceView {
         TouchSurfaceView()
@@ -26,7 +25,6 @@ struct TouchSurface: UIViewRepresentable {
     func updateUIView(_ view: TouchSurfaceView, context: Context) {
         view.onFrame = onFrame
         view.onAction = onAction
-        view.onOrientation = onOrientation
         view.options = options
         view.layout = layout
     }
@@ -42,7 +40,6 @@ final class TouchSurfaceView: UIView {
     var options = TouchOptions()
     var onFrame: ((InputFrame) -> Void)?
     var onAction: ((PadAction) -> Void)?
-    var onOrientation: ((UIInterfaceOrientation) -> Void)?
 
     private struct StickGrab {
         let side: Side
@@ -52,11 +49,18 @@ final class TouchSurfaceView: UIView {
         var travel: CGFloat
         /// The second touch of a double tap: the stick stays clicked while it lasts.
         let held: Bool
+        /// The stick kept its tilt from the thumb before: a tap lets it go, and clicks nothing.
+        let kept: Bool
+        /// Where the finger landed, and how far from there it went.
+        let landed: CGPoint
+        var moved: CGFloat = 0
     }
 
     private enum Owner {
         case stick(StickGrab)
-        case keys(Set<PadButton>)
+        case keys(Set<PadKey>)
+        case screen(slot: UInt8, area: CGRect)
+        case camera(Side, origin: CGPoint, CameraArea)
         case action(PadAction, inside: Bool)
     }
 
@@ -69,52 +73,24 @@ final class TouchSurfaceView: UIView {
     private var stickOwner: [Side: ObjectIdentifier] = [:]
     private var lastTap: [Side: TimeInterval] = [:]
     private var pulses: [PadButton: CFTimeInterval] = [:]
+    /// The fingers on the touch screen area, by slot.
+    private var screen: [UInt8: TouchPoint] = [:]
     private var last = InputFrame()
-    private var lastOrientation = UIInterfaceOrientation.unknown
     private lazy var feedback = UIImpactFeedbackGenerator(style: .light, view: self)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isMultipleTouchEnabled = true
         backgroundColor = .clear
-        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
-        NotificationCenter.default.addObserver(self, selector: #selector(deviceTurned),
-                                               name: UIDevice.orientationDidChangeNotification, object: nil)
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not used")
     }
 
-    // MARK: Orientation (the motion frame depends on which way the screen is turned)
-
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        reportOrientation()
         if window != nil { feedback.prepare() }
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        reportOrientation()
-    }
-
-    @objc private func deviceTurned() {
-        // The interface turns a moment after the device does.
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 400_000_000)
-            self?.reportOrientation()
-        }
-    }
-
-    private func reportOrientation() {
-        // Not before SwiftUI has handed over the callback, or the first orientation would be lost.
-        guard let report = onOrientation,
-              let o = window?.windowScene?.effectiveGeometry.interfaceOrientation,
-              o != lastOrientation
-        else { return }
-        lastOrientation = o
-        report(o)
     }
 
     // MARK: Touches
@@ -156,14 +132,35 @@ final class TouchSurfaceView: UIView {
             let onKnob = hypot(p.x - c.center.x, p.y - c.center.y) <= knob * 1.15
             let origin = options.floating || onKnob ? p : c.center
             let held = lastTap[side].map { t.timestamp - $0 < Self.doubleTapWindow } ?? false
-            owners[id] = .stick(StickGrab(side: side, origin: origin, ring: ring, began: t.timestamp, travel: 0, held: held))
+            let kept = sticks[side, default: .zero] != .zero
+            owners[id] = .stick(StickGrab(side: side, origin: origin, ring: ring, began: t.timestamp, travel: 0, held: held, kept: kept, landed: p))
             stickOwner[side] = id
             sticks[side] = vector(p, origin: origin, ring: ring)
         case let .action(action, _):
             owners[id] = .action(action, inside: true)
         case .key, .cluster:
             owners[id] = .keys(layout.keys(at: p, holding: []))
+        case .screen(let size):
+            guard let slot = (0..<UInt8(Wire.maxTouches)).first(where: { screen[$0] == nil }) else {
+                owners[id] = .keys([])
+                return
+            }
+            let area = CGRect(x: c.center.x - size.width / 2, y: c.center.y - size.height / 2, width: size.width, height: size.height)
+            owners[id] = .screen(slot: slot, area: area)
+            screen[slot] = Self.point(p, slot, area)
+        case .camera(let side, _):
+            guard stickOwner[side] == nil, let area = layout.key.custom.camera else {
+                owners[id] = .keys([])
+                return
+            }
+            owners[id] = .camera(side, origin: p, area)
+            stickOwner[side] = id
+            sticks[side] = .zero
         }
+    }
+
+    private static func point(_ p: CGPoint, _ slot: UInt8, _ area: CGRect) -> TouchPoint {
+        TouchPoint(id: slot, x: Double((p.x - area.minX) / area.width), y: Double((p.y - area.minY) / area.height))
     }
 
     private func move(_ t: UITouch) {
@@ -173,10 +170,16 @@ final class TouchSurfaceView: UIView {
         switch owner {
         case .stick(var grab):
             grab.travel = max(grab.travel, hypot(p.x - grab.origin.x, p.y - grab.origin.y))
+            grab.moved = max(grab.moved, hypot(p.x - grab.landed.x, p.y - grab.landed.y))
             owners[id] = .stick(grab)
             sticks[grab.side] = vector(p, origin: grab.origin, ring: grab.ring)
         case .keys(let held):
             owners[id] = .keys(layout.keys(at: p, holding: held))
+        case let .screen(slot, area):
+            screen[slot] = Self.point(p, slot, area)
+        case let .camera(side, origin, area):
+            let v = vector(p, origin: origin, ring: CGFloat(area.ring))
+            sticks[side] = CGVector(dx: area.flipX ? -v.dx : v.dx, dy: area.flipY ? -v.dy : v.dy)
         case let .action(action, _):
             let inside = layout.control(for: action).map { $0.score(p) <= $0.slop } ?? false
             owners[id] = .action(action, inside: inside)
@@ -188,15 +191,23 @@ final class TouchSurfaceView: UIView {
         guard let owner = owners.removeValue(forKey: id) else { return }
         switch owner {
         case .stick(let grab):
-            sticks[grab.side] = .zero
             if stickOwner[grab.side] == id { stickOwner[grab.side] = nil }
+            // Some sticks keep their tilt; a tap only lets go of it
+            let tapped = t.timestamp - grab.began < Self.tapMaxDuration && grab.moved < grab.ring * 0.25
+            if !cancelled, !tapped, layout.key.custom.sticks[grab.side.id]?.keep == true { return }
+            sticks[grab.side] = .zero
             // A short tap that hardly moves clicks the stick; touching it again right after holds the click.
-            if !cancelled, !grab.held, t.timestamp - grab.began < Self.tapMaxDuration, grab.travel < grab.ring * 0.25 {
+            if !cancelled, !grab.held, !grab.kept, t.timestamp - grab.began < Self.tapMaxDuration, grab.travel < grab.ring * 0.25 {
                 pulse(grab.side == .left ? .ls : .rs)
                 lastTap[grab.side] = t.timestamp
             }
         case let .action(action, inside):
             if inside, !cancelled { onAction?(action) }
+        case let .screen(slot, _):
+            screen[slot] = nil
+        case let .camera(side, _, _):
+            sticks[side] = .zero
+            if stickOwner[side] == id { stickOwner[side] = nil }
         case .keys:
             break
         }
@@ -233,28 +244,87 @@ final class TouchSurfaceView: UIView {
         sticks.removeAll()
         stickOwner.removeAll()
         pulses.removeAll()
+        screen.removeAll()
         // Not during SwiftUI's update of this view: the frame goes to observed state.
         Task { @MainActor [weak self] in self?.publish() }
     }
 
     private func publish() {
-        var buttons = Set<PadButton>()
+        var keys = Set<PadKey>()
         for owner in owners.values {
             switch owner {
-            case .keys(let keys): buttons.formUnion(keys)
-            case .stick(let grab): if grab.held { buttons.insert(grab.side == .left ? .ls : .rs) }
-            case .action: break
+            case .keys(let held): keys.formUnion(held)
+            case .stick(let grab): if grab.held { keys.insert(.button(grab.side == .left ? .ls : .rs)) }
+            case .action, .screen, .camera: break
             }
         }
-        buttons.formUnion(pulses.keys)
-        let frame = InputFrame(buttons: buttons,
+        keys.formUnion(pulses.keys.map { .button($0) })
+        let frame = InputFrame(keys: keys,
                                leftStick: sticks[.left] ?? .zero,
-                               rightStick: sticks[.right] ?? .zero)
+                               rightStick: sticks[.right] ?? .zero,
+                               touches: screen.values.sorted { $0.id < $1.id })
         guard frame != last else { return }
-        if options.pressHaptics, !buttons.subtracting(last.buttons).isEmpty {
+        if options.pressHaptics, !keys.subtracting(last.keys).isEmpty {
             feedback.impactOccurred(intensity: 0.75)
         }
         last = frame
         onFrame?(frame)
+    }
+}
+
+/// Tells which way the screen is turned, which the motion frame depends on: behind every screen, as the motion test opens from
+/// each of them.
+struct OrientationReader: UIViewRepresentable {
+    let onChange: (UIInterfaceOrientation) -> Void
+
+    func makeUIView(context: Context) -> OrientationReaderView {
+        OrientationReaderView()
+    }
+
+    func updateUIView(_ view: OrientationReaderView, context: Context) {
+        view.onChange = onChange
+        view.report()
+    }
+}
+
+final class OrientationReaderView: UIView {
+    var onChange: ((UIInterfaceOrientation) -> Void)?
+    private var last = UIInterfaceOrientation.unknown
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        NotificationCenter.default.addObserver(self, selector: #selector(deviceTurned),
+                                               name: UIDevice.orientationDidChangeNotification, object: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        report()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        report()
+    }
+
+    @objc private func deviceTurned() {
+        // The interface turns a moment after the device does.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            self?.report()
+        }
+    }
+
+    func report() {
+        // Not before SwiftUI has handed over the callback, or the first orientation would be lost.
+        guard let onChange, let o = window?.windowScene?.effectiveGeometry.interfaceOrientation, o != last else { return }
+        last = o
+        onChange(o)
     }
 }

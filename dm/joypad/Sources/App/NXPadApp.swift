@@ -39,6 +39,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
+        .background(OrientationReader { model.setOrientation($0) })
         .animation(.easeInOut(duration: 0.2), value: model.screen)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
