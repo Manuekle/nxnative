@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f5f6">
-  <meta name="description" content="Download NX Packer for Mac and set up NX Pad, the iPhone controller for nxnative.">
+  <meta name="description" content="Download NX Packer for Mac and NX Pad, the iPhone and Android controller for nxnative.">
   <title>nxnative — NX Packer &amp; NX Pad</title>
   <link rel="canonical" href="https://manuekle.github.io/nxnative/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="nxnative">
   <meta property="og:title" content="nxnative — Play on Mac. Control it with iPhone.">
-  <meta property="og:description" content="Download NX Packer for Mac and set up NX Pad, the iPhone controller for nxnative.">
+  <meta property="og:description" content="Download NX Packer for Mac and NX Pad, the iPhone and Android controller for nxnative.">
   <meta property="og:url" content="https://manuekle.github.io/nxnative/">
   <meta property="og:image" content="https://manuekle.github.io/nxnative/assets/og-card.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -42,11 +42,11 @@
       <div class="showcase-top">
         <div class="intro">
           <h1 id="hero-title"><img src="assets/hero-title.png" width="1389" height="247" alt="Play on Mac. Control it with iPhone."></h1>
-          <p>Build a game with NX Packer. Use NX Pad as your Joy-Cons over Wi-Fi.</p>
+          <p>Build a game with NX Packer. Use NX Pad on your iPhone or Android phone as Joy-Cons over Wi-Fi.</p>
         </div>
         <div class="hero-actions">
           <a class="button primary" href="https://github.com/Manuekle/nxnative/releases/download/nx-packer-v0.1.0/NX-Packer-0.1.0-macOS-arm64.dmg"><span aria-hidden="true">↓</span> Download for Mac</a>
-          <a class="button" href="#pad">Set up NX Pad</a>
+          <a class="button" href="#pad">Get NX Pad for iPhone or Android</a>
           <p class="hero-meta">NX Packer 0.1.0 · Apple silicon · macOS 26.6 or later</p>
         </div>
       </div>
@@ -68,7 +68,7 @@
       <ol class="flow" aria-label="How it works">
         <li><strong>Build</strong> Pack your game into a Mac or iPhone app with <a href="#packer">NX Packer</a>.</li>
         <li><strong>Play</strong> Open the finished app and play it on your Mac.</li>
-        <li><strong>Pair</strong> Turn your iPhone into Joy-Cons over Wi-Fi with <a href="#pad">NX Pad</a>.</li>
+        <li><strong>Pair</strong> Turn your iPhone or Android phone into Joy-Cons over Wi-Fi with <a href="#pad">NX Pad</a>.</li>
       </ol>
     </section>
 
@@ -97,16 +97,19 @@
         <article class="channel">
           <img src="assets/app-icon.png" width="44" height="44" alt="">
           <div>
-            <h3>NX Pad</h3>
-            <p>For iPhone · iOS 26 or later</p>
+            <h3>NX Pad <span class="version">0.5.0</span></h3>
+            <p>For Android 8 or later · iPhone with iOS 26 or later</p>
           </div>
           <div class="buttons">
-            <a class="button compact" href="https://github.com/Manuekle/nxnative/archive/refs/heads/nxpad-pairing.zip"><span aria-hidden="true">↓</span> Download source</a>
+            <a class="button compact primary" href="https://github.com/Manuekle/nxnative/releases/download/nx-pad-v0.5.0/NX-Pad-0.5.0-android.apk"><span aria-hidden="true">↓</span> Android APK</a>
+            <a class="button compact" href="https://github.com/Manuekle/nxnative/archive/refs/tags/nx-pad-v0.5.0.zip"><span aria-hidden="true">↓</span> iPhone source</a>
           </div>
           <div class="channel-note">
-            <p>Build it on your Mac and install it on your iPhone from Xcode.</p>
+            <p>Android installs the APK. For iPhone, build it on your Mac with Xcode. The Android app is a preview, not yet tried on a real phone.</p>
             <p class="channel-links">
               <a href="#pad">Setup guide</a>
+              <a href="https://github.com/Manuekle/nxnative/releases/tag/nx-pad-v0.5.0">Release notes</a>
+              <a href="https://github.com/Manuekle/nxnative/releases/download/nx-pad-v0.5.0/SHA256SUMS.txt">APK checksum</a>
             </p>
           </div>
         </article>
@@ -145,14 +148,14 @@ venv/bin/python3 -m pip install lz4 "capstone&gt;=5,&lt;6" fonttools nsz zbic "b
       <section id="pad" class="window guide" aria-labelledby="pad-title">
         <header class="guide-header">
           <h2 id="pad-title"><img src="assets/pad-title.png" width="351" height="102" alt="NX Pad"></h2>
-          <p>Use your iPhone as a controller</p>
+          <p>Use your iPhone or Android phone as a controller</p>
         </header>
         <figure class="walkthrough pad-screen">
           <a href="assets/pad-setup.webp" data-zoom><img src="assets/pad-setup.webp" width="1572" height="723" loading="lazy" alt="NX Pad game browser showing Pair a Mac, the controller modes and the selected neon blue and red theme"></a>
         </figure>
         <ol class="steps">
-          <li><strong>Get the source.</strong> Download and unzip the <a href="https://github.com/Manuekle/nxnative/archive/refs/heads/nxpad-pairing.zip">NX Pad source</a> on your Mac.</li>
-          <li><strong>Install on your iPhone.</strong> Generate the project with XcodeGen, sign it with your team, and run it on your iPhone from Xcode.
+          <li><strong>Install on Android.</strong> On the phone, download the <a href="https://github.com/Manuekle/nxnative/releases/download/nx-pad-v0.5.0/NX-Pad-0.5.0-android.apk">APK</a> and open it. If Android asks, allow installs from your browser.</li>
+          <li><strong>Or install on iPhone.</strong> On your Mac, download and unzip the <a href="https://github.com/Manuekle/nxnative/archive/refs/tags/nx-pad-v0.5.0.zip">NX Pad source</a>. Generate the project with XcodeGen, sign it with your team, and run it on your iPhone from Xcode.
             <details class="detail">
               <summary>Show the commands</summary>
               <p>Run these in Terminal from the unzipped NX Pad source.</p>
@@ -165,12 +168,15 @@ PRODUCT_BUNDLE_IDENTIFIER = com.yourname.nxpad</code></pre></div>
               <p>Connect your iPhone, enable Developer Mode if prompted, and run <code>NXPad.xcodeproj</code> on the device. Allow Local Network access when NX Pad asks.</p>
             </details>
           </li>
-          <li><strong>Pair.</strong> On the same Wi-Fi, open a game on your Mac and choose <b>Controllers → Pair iPhone (NX Pad)…</b> Then scan its QR code, or enter the six digits in <b>Pair a Mac</b>.
+          <li><strong>Pair.</strong> On the same Wi-Fi, open a game on your Mac and choose <b>Controllers → Pair iPhone (NX Pad)…</b> It works for Android too, and newer builds call it <b>Pair Phone</b>. Then scan its QR code, or enter the six digits in <b>Pair a Mac</b>.
             <button class="button compact step-action" type="button" hidden data-pair-preview aria-haspopup="dialog" aria-controls="pair-preview">See the pairing screen</button>
           </li>
-          <li><strong>Play.</strong> Pick both Joy-Cons or one sideways Joy-Con. Open the gear menu for settings or to switch games.</li>
+          <li><strong>Play.</strong> Pick both Joy-Cons or one sideways Joy-Con. Open the gear menu to change the keys for each game, test motion and vibration, or switch games.</li>
         </ol>
-        <a class="manual" href="https://github.com/Manuekle/nxnative/blob/nxpad-pairing/dm/joypad/README.md">Full iPhone guide <span aria-hidden="true">↗</span></a>
+        <p class="channel-links manual">
+          <a href="https://github.com/Manuekle/nxnative/blob/nx-pad-v0.5.0/dm/joypad/README.md">Full NX Pad guide <span aria-hidden="true">↗</span></a>
+          <a href="https://github.com/Manuekle/nxnative/blob/nx-pad-v0.5.0/dm/joypad-android/README.md">Android guide <span aria-hidden="true">↗</span></a>
+        </p>
       </section>
     </div>
 
@@ -185,8 +191,12 @@ PRODUCT_BUNDLE_IDENTIFIER = com.yourname.nxpad</code></pre></div>
         <p>Choose a game and its keys if needed. Open Build Tools to check the source folder and Python executable.</p>
       </details>
       <details class="channel detail">
+        <summary>Android will not install NX Pad</summary>
+        <p>The APK does not come from Google Play, so Android asks before it installs. Allow installs from the browser or file manager you opened it with. If you built NX Pad yourself before, uninstall that copy first: it has another signature.</p>
+      </details>
+      <details class="channel detail">
         <summary>NX Pad cannot see my game</summary>
-        <p>Check Wi-Fi and Local Network access. Open the game’s pairing window. Older Mac builds need to be rebuilt with NX Pad support.</p>
+        <p>Check that the phone and the Mac share a Wi-Fi network, and that both allow local network access. Open the game’s pairing window. Older Mac builds need to be rebuilt with NX Pad support.</p>
       </details>
     </section>
   </main>
@@ -211,7 +221,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.yourname.nxpad</code></pre></div>
         <h2 id="pair-title">Pair a Mac</h2>
         <span class="pair-label">Preview</span>
       </header>
-      <p id="pair-description">In your game on the Mac, choose <strong>Controllers → Pair iPhone (NX Pad)…</strong> to show a QR code and six digits.</p>
+      <p id="pair-description">In your game on the Mac, choose <strong>Controllers → Pair iPhone (NX Pad)…</strong> (<strong>Pair Phone</strong> in newer builds) to show a QR code and six digits.</p>
       <div class="pair-methods">
         <div class="pair-card channel">
           <h3>On your Mac</h3>
@@ -220,7 +230,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.yourname.nxpad</code></pre></div>
           <p>Example QR and code</p>
         </div>
         <div class="pair-card channel">
-          <h3>On your iPhone</h3>
+          <h3>On your phone</h3>
           <div class="pair-code" role="img" aria-label="Example code 4 2 8 6 1 5">
             <span aria-hidden="true">4</span><span aria-hidden="true">2</span><span aria-hidden="true">8</span>
             <span aria-hidden="true">6</span><span aria-hidden="true">1</span><span aria-hidden="true">5</span>
