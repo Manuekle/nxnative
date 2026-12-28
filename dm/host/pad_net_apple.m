@@ -4,6 +4,7 @@
 #import "pad_net_apple.h"
 #include "pad_net.h"
 #include "dm.h"
+#include "front.h"   // dm_touch_set
 #include <dns_sd.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -36,6 +37,8 @@ typedef struct net_client {
     int player;                      // the player last told (WELCOME, dm_joy_attach); -1 none
     uint8_t told_sides;              // the Joy-Cons last given to the npad layer
     int rumble_off;                  // silent RUMBLE packets still to send after a buzz
+    int touching;                    // fingers of its touch area handed to the game now (dm_touch_set)
+    uint8_t game[NXPD_HEADER + 12]; uint64_t game_at;   // the GAME message last sent, and when: sent again when it changes, and every 2 s (a datagram can be lost)
     uint64_t packets, samples, logged;
 } net_client;
 
@@ -56,7 +59,7 @@ static nxpd_trust *g_trust; static int g_ntrust; static struct timespec g_trust_
 typedef struct { uint64_t client, until; uint8_t nonce[NXPD_NONCE]; } np_chal;
 static np_chal g_chal[16];
 static uint64_t g_kicked[8][2];             // a phone told it is not paired, and when: the log names it once in 10 s, not at every HELLO
-// The pairing window (Pair iPhone…): the code and the QR code's token while it is open. A code is used once, and changes after NXPD_PAIR_TRIES wrong tries or 10 minutes;
+// The pairing window (Pair Phone…): the code and the QR code's token while it is open. A code is used once, and changes after NXPD_PAIR_TRIES wrong tries or 10 minutes;
 // after NP_CODE_MAX_WRONG wrong tries in all, codes are refused until the window opens again (the QR code still pairs)
 #define NP_CODE_MAX_WRONG 15
 static struct {
@@ -109,9 +112,21 @@ static void np_addr_text(const struct sockaddr_storage *a, char *out, size_t cap
 static const char *np_sides_text(uint8_t sides) { return sides == 3 ? "a Joy-Con pair" : sides == 1 ? "a left Joy-Con held sideways" : "a right Joy-Con held sideways"; }
 static void np_joy_release(int pl, int side) { if (g_joy && pl >= 0) { dm_joy_set(pl, side, 0, 0, 0); dm_motion_clear_joy(pl, side); } }
 
+// GAME after a WELCOME (now) and from the tick: how many players and which Joy-Cons the game takes, and whether it uses this phone
+static void np_game(net_client *c, int now) {
+    dm_game_players g; dm_game_players_get(&g);
+    int phones = 0; for (net_pad *p = g_pads; p; p = p->next) phones++;
+    int pl = np_player(&c->pad); uint8_t b[NXPD_HEADER + 12]; uint64_t t = now_ns();
+    size_t n = nxpd_game(b, 0, &g, phones, pl < 0 ? 0 : dm_player_use(pl));
+    if (!now && t - c->game_at < 2000000000ull && !memcmp(b, c->game, n)) return;
+    memcpy(c->game, b, n); c->game_at = t;
+    nxpd_put32(b + 8, np_seq());
+    np_send_to(c, b, n);
+}
 static void np_welcome(net_client *c) {
     int pl = np_player(&c->pad); uint8_t b[NXPD_HEADER + 5 + 255];
-    np_send_to(c, b, nxpd_welcome(b, np_seq(), pl, c->pad.sides, nxpd_player_lights(pl), NXPD_FEATURE_MOTION | NXPD_FEATURE_RUMBLE, g_title));
+    np_send_to(c, b, nxpd_welcome(b, np_seq(), pl, c->pad.sides, nxpd_player_lights(pl), NXPD_FEATURE_MOTION | NXPD_FEATURE_RUMBLE | NXPD_FEATURE_TOUCH, g_title));
+    np_game(c, 1);
 }
 // After a HELLO or the front end's read(): the pad's player (a first press may have given it one) and its Joy-Cons, to the npad layer and, when the player changed, to the phone.
 // Returns whether a WELCOME went out
@@ -134,6 +149,12 @@ static void np_rumble_timer_sync(void) {
     g_rumble_on = g_pads != NULL;
     if (g_rumble_on) dispatch_resume(g_rumble); else dispatch_suspend(g_rumble);
 }
+// The phone's fingers off the game's touch screen (it went, lost focus or has no player): none stays down
+static void np_touch_lift(net_client *c) {
+    if (!c->touching) return;
+    c->touching = 0;
+    dm_touch_set(NULL, 0);
+}
 static void np_unlink(net_client *c) {
     net_pad **link = &g_pads; while (*link && *link != &c->pad) link = &(*link)->next;
     if (*link) *link = c->pad.next;
@@ -142,6 +163,7 @@ static void np_unlink(net_client *c) {
 static void np_remove(net_client *c, const char *why) {
     np_unlink(c);
     int pl = c->player;
+    np_touch_lift(c);
     if (pl >= 0) { if (g_joy) { np_joy_release(pl, 0); np_joy_release(pl, 1); dm_joy_attach(pl, 0); } dm_motion_clear_hid(pl); }
     LOG("[nxpad] '%s' %s", c->pad.name, why);
     if (g_front.detach) g_front.detach(&c->pad);
@@ -213,7 +235,7 @@ static void np_trust_load(int force) {
 }
 static int np_trust_save(void) {
     size_t cap = (size_t)g_ntrust * 200 + 256, n = 0; char *text = malloc(cap); if (!text) return 0;
-    n += (size_t)snprintf(text, cap, "# NX Pad: the iPhones paired with this Mac, for every game on it (dm/host/pad_net_apple.m). Client, key, when, name; delete a line to unpair.\n");
+    n += (size_t)snprintf(text, cap, "# NX Pad: the phones paired with this Mac, for every game on it (dm/host/pad_net_apple.m). Client, key, when, name; delete a line to unpair.\n");
     for (int i = 0; i < g_ntrust && n < cap; i++) n += (size_t)nxpd_trust_format(&g_trust[i], text + n, cap - n);
     char path[PATH_MAX]; np_path(path, sizeof path, "paired.tsv");
     int ok = n < cap && np_write_file(path, text, n); free(text);
@@ -260,6 +282,7 @@ static void np_hello(const nxpd_hello *h, const struct sockaddr_storage *from, s
         c = calloc(1, sizeof *c); if (!c) return;
         c->pad.client = h->client; c->pad.sides = h->sides; c->player = -1;
         snprintf(c->pad.name, sizeof c->pad.name, "%s (NX Pad)", h->name[0] ? h->name : "phone");
+        snprintf(c->pad.slot, sizeof c->pad.slot, "NX Pad %016llx", (unsigned long long)h->client);
         memcpy(&c->addr, from, flen); c->alen = flen; c->heard = now;
         c->pad.next = g_pads; g_pads = &c->pad;
         np_rumble_timer_sync();
@@ -293,7 +316,7 @@ static void np_hello_check(const nxpd_hello *h, const struct sockaddr_storage *f
         uint8_t b[NXPD_HEADER + 1]; np_send(g_sock, from, flen, b, nxpd_byte(b, NXPD_KICK, np_seq(), NXPD_KICK_NOT_PAIRED));
         if (!np_kick_logged(h->client, now)) {
             char at[INET6_ADDRSTRLEN + 16]; np_addr_text(from, at, sizeof at);
-            LOG("[nxpad] '%s' at %s is not paired with this Mac: Controllers > Pair iPhone… shows the code it needs", h->name, at);
+            LOG("[nxpad] '%s' at %s is not paired with this Mac: Controllers > Pair Phone… shows the code it needs", h->name, at);
         }
         return;
     }
@@ -308,7 +331,7 @@ static void np_hello_check(const nxpd_hello *h, const struct sockaddr_storage *f
     uint8_t b[NXPD_HEADER + 24]; np_send(g_sock, from, flen, b, nxpd_challenge(b, np_seq(), g_host_id, c->nonce));
 }
 
-// ---- Pairing (the Mac's Pair iPhone… window) ----
+// ---- Pairing (the Mac's Pair Phone… window) ----
 static void np_pair_renew(void) {   // a new code and QR token, good for 10 minutes
     snprintf(g_pair.code, sizeof g_pair.code, "%06u", arc4random_uniform(1000000));
     arc4random_buf(g_pair.token, NXPD_TOKEN); g_pair.tries = 0; g_pair.until = now_ns() + NP_CODE_NS;
@@ -344,7 +367,7 @@ static void np_pair(const nxpd_pair *q, const struct sockaddr_storage *from, soc
     int i = 0; while (i < g_ntrust && g_trust[i].client != q->client) i++;
     if (i == g_ntrust) { nxpd_trust *nt = realloc(g_trust, (size_t)(g_ntrust + 1) * sizeof *nt); if (!nt) return; g_trust = nt; g_ntrust++; }
     nxpd_trust *t = &g_trust[i]; memset(t, 0, sizeof *t);
-    t->client = q->client; memcpy(t->key, key, NXPD_KEY); t->when = (int64_t)time(NULL); snprintf(t->name, sizeof t->name, "%s", q->name[0] ? q->name : "iPhone");
+    t->client = q->client; memcpy(t->key, key, NXPD_KEY); t->when = (int64_t)time(NULL); snprintf(t->name, sizeof t->name, "%s", q->name[0] ? q->name : "Phone");
     char name[NXPD_NAME + 1]; memcpy(name, t->name, sizeof name);
     if (!np_trust_save()) LOG("[nxpad] could not write %s/paired.tsv: '%s' stays paired only until this game closes", g_dir, name);
     g_pair.last_client = q->client; memcpy(g_pair.last_nonce, q->nonce, NXPD_NONCE);
@@ -381,6 +404,18 @@ static void np_input(net_client *c, const nxpd_msg *m) {
     }
 }
 
+// The fingers of the phone's touch area: the whole set goes to the game's touch screen, as the Mac's mouse and the iPhone's own screen do. Only a phone with a player
+// touches, and not while the game takes no controller input
+static void np_touch(net_client *c, const nxpd_msg *m) {
+    if (c->seq_ok && !nxpd_seq_newer(m->seq, c->seq)) return;
+    c->seq = m->seq; c->seq_ok = 1;
+    if (np_player(&c->pad) < 0 || np_blocked()) { np_touch_lift(c); return; }
+    dm_touch t[NXPD_TOUCHES];
+    for (int i = 0; i < m->touch.n; i++) { t[i].id = m->touch.t[i].id; t[i].x = m->touch.t[i].x; t[i].y = m->touch.t[i].y; }
+    dm_touch_set(t, m->touch.n);
+    c->touching = m->touch.n;
+}
+
 static void np_receive(void) {
     for (int i = 0; i < 64; i++) {   // what is queued, a bounded batch at a time
         uint8_t b[512]; struct sockaddr_storage from; socklen_t flen = sizeof from;
@@ -395,6 +430,7 @@ static void np_receive(void) {
         net_client *c = np_at(&from); if (!c) continue;   // a phone this run has not welcomed (the game started again): it says HELLO once it hears nothing back
         c->heard = now_ns(); c->packets++;
         if (m.kind == NXPD_INPUT) np_input(c, &m);
+        else if (m.kind == NXPD_TOUCH) np_touch(c, &m);
         else if (m.kind == NXPD_PING) { uint8_t r[NXPD_HEADER + 8]; np_send_to(c, r, nxpd_pong(r, np_seq(), m.ping)); }
         else if (m.kind == NXPD_BYE) np_remove(c, "disconnected");
     }
@@ -406,6 +442,7 @@ static void np_tick(void) {
     for (net_pad *p = g_pads, *next; p; p = next) {
         next = p->next; net_client *c = np_client(p);
         if (now - c->heard > NP_SILENT_NS) { np_remove(c, "went quiet: 1 s without a packet"); continue; }
+        np_game(c, 0);
         if (g_log && now - c->logged >= 1000000000ull) {
             c->logged = now;
             LOG("[nxpad] '%s': %llu packets, %llu motion samples in the last second; player %d, buttons 0x%llx 0x%llx", c->pad.name, (unsigned long long)c->packets,
@@ -450,7 +487,7 @@ void dm_netpad_ab(const net_pad *p, int *a, int *b) {
 }
 void dm_netpad_active(int on) {
     g_active = on;
-    if (!on) for (net_pad *p = g_pads; p; p = p->next) { int pl = np_player(p); if (pl >= 0) { dm_motion_clear_hid(pl); np_joy_release(pl, 0); np_joy_release(pl, 1); } }
+    if (!on) for (net_pad *p = g_pads; p; p = p->next) { np_touch_lift(np_client(p)); int pl = np_player(p); if (pl >= 0) { dm_motion_clear_hid(pl); np_joy_release(pl, 0); np_joy_release(pl, 1); } }
 }
 
 // ---- Socket and Bonjour ----
@@ -530,7 +567,7 @@ static int np_listen(void) {
     g_tick = np_timer(NP_TICK_NS, ^{ np_tick(); }); dispatch_resume(g_tick);
     g_rumble = np_timer(NP_RUMBLE_NS, ^{ np_rumble_tick(); });   // resumed while a phone is there (np_rumble_timer_sync)
     np_advertise();
-    LOG("[nxpad] phone controllers: listening on UDP port %d, %d iPhone%s paired with this Mac", g_port, g_ntrust, g_ntrust == 1 ? "" : "s");
+    LOG("[nxpad] phone controllers: listening on UDP port %d, %d phone%s paired with this Mac", g_port, g_ntrust, g_ntrust == 1 ? "" : "s");
     return 1;
 }
 
@@ -541,15 +578,15 @@ int dm_netpad_start(const dm_netpad_front *front) {
     e = getenv("DM_NXPAD_LOG"); g_log = e && atoi(e);
     e = getenv("DM_PAD_MERGE"); g_joy = !(e && atoi(e));   // merged, every pad is player 1: no pad holds a game's Joy-Cons apart
     np_names();
-    if (g_mode == NP_OFF) return 0;   // no socket, nothing advertised, so the system asks nothing; Pair iPhone… still listens for this run
+    if (g_mode == NP_OFF) return 0;   // no socket, nothing advertised, so the system asks nothing; Pair Phone… still listens for this run
     if (g_mode == NP_AUTO) {
         np_trust_load(1);
-        if (!g_ntrust) { LOG("[nxpad] phone controllers: no iPhone is paired with this Mac yet, so nothing listens (Controllers > Pair iPhone… pairs one)"); return 0; }
+        if (!g_ntrust) { LOG("[nxpad] phone controllers: no phone is paired with this Mac yet, so nothing listens (Controllers > Pair Phone… pairs one)"); return 0; }
     }
     return np_listen();
 }
 
-// ---- The Pair iPhone… window's side ----
+// ---- The Pair Phone… window's side ----
 // The Mac's IPv4 address the QR code carries, for a phone that does not see the Bonjour advertisement: en0 first (the built-in Wi-Fi or Ethernet), then another en*, never
 // a loopback, link-local (169.254) or tunnel (VPN) one
 static void np_address(char *out, size_t cap) {

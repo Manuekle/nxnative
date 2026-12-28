@@ -1,7 +1,7 @@
 // NX Pad phones (dm/joypad) over the local network, shared by the Mac and iOS front ends as pad_switch2_apple.h is: pad_net_apple.m listens on UDP, advertises the game over
 // Bonjour (_nxpad._udp, TXT game=<name>) and turns each phone into a pad, and the front end gives a pad a player slot through dm_netpad_front. pad_net.h is the protocol.
 //
-// A phone pairs once with a Mac, for every game on it: the game's Controllers > Pair iPhone… window (front_mac.m) shows a six-digit code and a QR code, the phone proves it saw
+// A phone pairs once with a Mac, for every game on it: the game's Controllers > Pair Phone… window (front_mac.m) shows a six-digit code and a QR code, the phone proves it saw
 // one (PAIR), and both keep a key; the Mac's in <Application Support>/nxnative/nxpad/paired.tsv, beside the Mac's ID (host_id). After that a HELLO takes a player only with
 // the answer to a fresh challenge made with that key (pad_net.h says what this does and does not protect). DM_NXPAD (the "Phone controllers" setting): auto (the default)
 // listens when some phone is paired with this Mac, so a Mac that never paired one opens no socket and advertises nothing and the system asks nothing; 1 always; 0 never by
@@ -19,7 +19,8 @@
 
 typedef struct net_pad {
     uint64_t client;          // the phone's client ID, kept across its launches
-    char name[48];            // "<phone's name> (NX Pad)", the player slot's name: a phone that comes back gets its player back
+    char name[48];            // "<phone's name> (NX Pad)", for the log and the windows
+    char slot[32];            // "NX Pad <client ID>", the player slot's name: a phone that comes back gets its player back, also among several iPhones all named "iPhone"
     uint8_t sides;            // its Joy-Cons: bit 0 left, bit 1 right
     uint64_t buttons[2];      // each Joy-Con's NpadButtons, from its last input
     int32_t stick[2][2];      // each Joy-Con's stick, upright, y up
@@ -48,7 +49,7 @@ void dm_netpad_ab(const net_pad *p, int *a, int *b);  // ORs in its A and B as o
 // gets what each of its Joy-Cons plays, then a few packets of silence (a datagram can be lost)
 void dm_netpad_rumble(const dm_haptic_state *state);
 
-// Pairing, for the Mac's Pair iPhone… window. All calls on the main queue
+// Pairing, for the Mac's Pair Phone… window. All calls on the main queue
 typedef struct {
     char code[8];           // the six digits, while the window is open
     char url[768];          // what the QR code carries: nxpad://pair?v=2&m=<Mac ID>&k=<token>&a=<IPv4>&p=<port>&n=<Mac's name>&g=<game>

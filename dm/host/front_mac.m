@@ -957,7 +957,7 @@ static void netpad_read(net_pad *d) {
 }
 static int netpad_attach(net_pad *d) {   // 1: kept (a player, or waiting for its first button press); 0: no free player (pad_net_apple.h)
     if (g_press_to_join && !g_merge) { LOG("controller '%s' (Wi-Fi) connected: press a button to play (DM_PAD_PRESS_TO_JOIN)", d->name); cp_poll(); return 1; }
-    int p = g_merge ? 0 : pad_slot_take(&g_slots, d, d->name); char nb[16];
+    int p = g_merge ? 0 : pad_slot_take(&g_slots, d, d->slot); char nb[16];
     if (p < 0) { LOG("controller '%s' (Wi-Fi) connected: all %d players are taken, not used", d->name, DM_PLAYERS); return 0; }
     npad_name(p, nb, sizeof nb); LOG("controller '%s' (Wi-Fi) connected: player %d (npad %s)", d->name, p + 1, nb);
     if (!g_merge) { dm_pad_players(pad_slot_mask(&g_slots)); dm_haptics_apple_set_sink(p, dm_netpad_rumble); }   // its rumble goes back to the phone, not to a Core Haptics engine
@@ -2676,7 +2676,7 @@ void front_run(void (*guest)(void)) {
         }
         if (getenv("DM_CHEATS_WINDOW") && atoi(getenv("DM_CHEATS_WINDOW")))   // the Cheats panel open from the start (beside the game, not key)
             dispatch_async(dispatch_get_main_queue(), ^{ [g_cheats_menu showPanel:nil]; });
-        // Controllers: Pair iPhone… (⌘⇧P) shows the code an NX Pad phone pairs with this Mac by (pad_net_panel_mac.m)
+        // Controllers: Pair Phone… (⌘⇧N) shows the code an NX Pad phone pairs with this Mac by (pad_net_panel_mac.m)
         NSMenu *ctl = [[NSMenu alloc] initWithTitle:@"Controllers"];
         [ctl addItem:dm_netpad_pair_menu_item()];
         [[bar addItemWithTitle:@"Controllers" action:nil keyEquivalent:@""] setSubmenu:ctl];

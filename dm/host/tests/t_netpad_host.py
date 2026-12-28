@@ -3,7 +3,8 @@
 and plays the phone over UDP on the loopback: a phone that never paired is kicked; a wrong code is refused and counted once however
 often it is sent again; the right code pairs (the PAIRED confirmation proves the same key); a HELLO takes a player only with the
 answer to the challenge; PING gets PONG; a second phone pairs by the QR code's token; a second game on the same Mac (another
-receiver on the same paired phones' folder, Phone controllers on auto) listens by itself and takes the first phone at once.
+receiver on the same paired phones' folder, Phone controllers on auto) listens by itself and takes the first phone at once; five phones
+of one name link to a four-player game, each a player of its own, and GAME tells the fifth that it is not used.
 
     python3 t_netpad_host.py <t_netpad_host binary>
 """
@@ -19,8 +20,8 @@ import tempfile
 import urllib.parse
 
 MAGIC, VERSION = 0x4450584E, 2
-HELLO, INPUT, PING, PAIR = 0x01, 0x02, 0x04, 0x05
-WELCOME, PONG, KICK, PAIRED, CHALLENGE = 0x81, 0x84, 0x85, 0x86, 0x87
+HELLO, INPUT, PING, PAIR, TOUCH = 0x01, 0x02, 0x04, 0x05, 0x06
+WELCOME, PONG, KICK, PAIRED, CHALLENGE, GAME = 0x81, 0x84, 0x85, 0x86, 0x87, 0x88
 HEADER = struct.Struct('<IBBHI')
 
 
@@ -77,7 +78,21 @@ class Phone:
         again = self.recv(CHALLENGE)
         assert again[8:24] == chal
         self.hello(sides, mac(key, b'NXPD hello', host, self.client, chal + bytes([sides])))
-        return self.recv(WELCOME)[0]
+        self.welcome = self.recv(WELCOME)
+        return self.welcome[0]
+
+
+def touch_line(proc):
+    """What the receiver handed the game's touch screen next ("2 0:0.500,0.250 1:..."): the test front end prints each dm_touch_set."""
+    while True:
+        line = proc.stderr.readline()
+        assert line, 'the receiver ended'
+        if line.startswith('[test] touch '):
+            return line[len('[test] touch '):].strip()
+
+
+def finger(slot, x, y):
+    return struct.pack('<BHH', slot, x, y)
 
 
 def start(binary, folder, pair):
@@ -130,6 +145,16 @@ def main():
             a.send(PING, struct.pack('<Q', 12345))
             assert struct.unpack('<Q', a.recv(PONG)[:8])[0] == 12345
 
+            # The touch area: WELCOME says this host takes it, the fingers go to the game's touch screen as a set, an empty set lifts them, and a phone that goes
+            # takes its fingers with it
+            assert a.welcome[3] & 4, 'WELCOME does not say the host takes TOUCH'
+            a.send(TOUCH, bytes([2]) + finger(0, 0x8000, 0x4000) + finger(3, 0, 0xFFFF))
+            assert touch_line(p) == '2 0:0.500,0.250 3:0.000,1.000'
+            a.send(TOUCH, bytes([1]) + finger(0, 0x8000, 0x4000))
+            assert touch_line(p) == '1 0:0.500,0.250'
+            a.send(TOUCH, bytes([0]))
+            assert touch_line(p) == '0'
+
             # A second phone, by the QR code's token: the code changed with the first pairing, the token too
             p.stdout.close()
             b = Phone(port, 0x2222)
@@ -145,6 +170,21 @@ def main():
             c = Phone(port2, 0x3333)
             c.hello()
             assert c.recv(KICK)[0] == 4
+
+            # Five phones, all named "Test phone": players 1 to 5, and the game takes four
+            phones = [a2]
+            with open(os.path.join(folder, 'paired.tsv'), 'a') as f:
+                for i in range(4):
+                    f.write(f'{0x5000 + i:016x}\t{key.hex()}\t1794000000\tTest phone\n')
+            os.utime(os.path.join(folder, 'paired.tsv'))
+            for i in range(4):
+                for q5 in phones:
+                    q5.send(PING, struct.pack('<Q', 1))   # the others stay: a second of silence frees a player
+                phones.append(Phone(port2, 0x5000 + i))
+                assert phones[-1].join(host, key) == i + 1, f'phone {i + 2} is not player {i + 2}'
+            for i, ph in enumerate(phones[1:], 1):
+                slots, wanted, playing, linked, use, styles = struct.unpack('<BBBBB3xI', ph.recv(GAME))
+                assert (slots, wanted, playing, use, styles) == (4, 0, 1, 1 if i < 4 else 0, 0x1f) and linked >= i + 1, (i, slots, linked, use)
         finally:
             for p in procs:
                 p.kill()

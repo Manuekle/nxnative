@@ -1,9 +1,9 @@
-// The Mac's Pair iPhone… window for NX Pad phones: pad_net_panel_mac.h says what it shows. Main thread only, as the receiver (pad_net_apple.m) it drives.
+// The Mac's Pair Phone… window for NX Pad phones: pad_net_panel_mac.h says what it shows. Main thread only, as the receiver (pad_net_apple.m) it drives.
 #import <Cocoa/Cocoa.h>
 #import <CoreImage/CoreImage.h>
 #import "pad_net_panel_mac.h"
 #include "pad_net_apple.h"
-// ---- Controllers > Pair iPhone… (pad_net_apple.h): the six digits and the QR code an NX Pad phone pairs with this Mac by, once for every game on it; the phones paired, each
+// ---- Controllers > Pair Phone… (pad_net_apple.h): the six digits and the QR code an NX Pad phone pairs with this Mac by, once for every game on it; the phones paired, each
 // with Forget. Opening it listens for phones (also with Phone controllers off or no phone paired yet); closing it ends the code. It shows over the fullscreen game too ----
 @interface DmPairPanel : NSObject <NSWindowDelegate>
 - (void)showPanel:(id)sender;
@@ -45,7 +45,7 @@ static NSTextField *pair_label(NSString *text, NSFont *font, NSColor *color) {
     _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 400, 620)
                                         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskUtilityWindow
                                           backing:NSBackingStoreBuffered defer:NO];
-    _panel.title = @"Pair an iPhone";
+    _panel.title = @"Pair a Phone";
     _panel.releasedWhenClosed = NO;
     _panel.floatingPanel = YES;
     _panel.hidesOnDeactivate = NO;   // the player looks at the phone, maybe clicks elsewhere: the code stays up
@@ -62,14 +62,14 @@ static NSTextField *pair_label(NSString *text, NSFont *font, NSColor *color) {
         [_qr.leadingAnchor constraintEqualToAnchor:qrBack.leadingAnchor constant:18], [_qr.trailingAnchor constraintEqualToAnchor:qrBack.trailingAnchor constant:-18],
         [_qr.topAnchor constraintEqualToAnchor:qrBack.topAnchor constant:18], [_qr.bottomAnchor constraintEqualToAnchor:qrBack.bottomAnchor constant:-18]]];
 
-    NSTextField *title = pair_label(@"Play with your iPhone as a controller", [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold], nil);
-    _hint = pair_label(@"Point the iPhone's camera at the code, or open NX Pad, tap Pair a Mac and type the numbers.", [NSFont systemFontOfSize:12], NSColor.secondaryLabelColor);
+    NSTextField *title = pair_label(@"Play with your phone as a controller", [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold], nil);
+    _hint = pair_label(@"Point the phone's camera at the code, or open NX Pad (iPhone or Android), tap Pair a Mac and type the numbers.", [NSFont systemFontOfSize:12], NSColor.secondaryLabelColor);
     _code = pair_label(@"", [NSFont monospacedDigitSystemFontOfSize:44 weight:NSFontWeightSemibold], nil);
     _code.selectable = YES;
     _info = pair_label(@"", [NSFont systemFontOfSize:11], NSColor.secondaryLabelColor);
     _status = pair_label(@"", [NSFont systemFontOfSize:12 weight:NSFontWeightMedium], NSColor.secondaryLabelColor);
     NSBox *line = [NSBox new]; line.boxType = NSBoxSeparator; line.translatesAutoresizingMaskIntoConstraints = NO;
-    NSTextField *paired = [NSTextField labelWithString:@"iPhones paired with this Mac"]; paired.font = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
+    NSTextField *paired = [NSTextField labelWithString:@"Phones paired with this Mac"]; paired.font = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
     _phones = [NSStackView new]; _phones.orientation = NSUserInterfaceLayoutOrientationVertical; _phones.alignment = NSLayoutAttributeLeading; _phones.spacing = 6;
     _phones.translatesAutoresizingMaskIntoConstraints = NO;
     NSButton *done = [NSButton buttonWithTitle:@"Done" target:self action:@selector(done:)]; done.keyEquivalent = @"\r";
@@ -96,7 +96,7 @@ static NSTextField *pair_label(NSString *text, NSFont *font, NSColor *color) {
         [a runModal];
         return;
     }
-    [self setStatus:@"Waiting for an iPhone…" color:NSColor.secondaryLabelColor];
+    [self setStatus:@"Waiting for a phone…" color:NSColor.secondaryLabelColor];
     _phonesSig = nil; [self refresh];
     [_panel makeKeyAndOrderFront:nil];
     if (!_timer) _timer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
@@ -141,9 +141,9 @@ static NSTextField *pair_label(NSString *text, NSFont *font, NSColor *color) {
 }
 - (void)pairEvent:(int)ev phone:(NSString *)phone {
     if (ev == DM_NETPAD_PAIR_PAIRED)
-        [self setStatus:[NSString stringWithFormat:@"✓ %@ is paired. It connects to the games on this Mac by itself from now on.", phone ?: @"The iPhone"] color:NSColor.systemGreenColor];
+        [self setStatus:[NSString stringWithFormat:@"✓ %@ is paired. It connects to the games on this Mac by itself from now on.", phone ?: @"The phone"] color:NSColor.systemGreenColor];
     else if (ev == DM_NETPAD_PAIR_WRONG)
-        [self setStatus:[NSString stringWithFormat:@"%@ tried a wrong code.", phone.length ? phone : @"An iPhone"] color:NSColor.systemOrangeColor];
+        [self setStatus:[NSString stringWithFormat:@"%@ tried a wrong code.", phone.length ? phone : @"A phone"] color:NSColor.systemOrangeColor];
     _phonesSig = nil;
     [self refresh];
 }
@@ -166,7 +166,7 @@ static NSTextField *pair_label(NSString *text, NSFont *font, NSColor *color) {
 @end
 
 NSMenuItem *dm_netpad_pair_menu_item(void) {
-    NSMenuItem *it = [[NSMenuItem alloc] initWithTitle:@"Pair iPhone (NX Pad)…" action:@selector(showPanel:) keyEquivalent:@"p"];
+    NSMenuItem *it = [[NSMenuItem alloc] initWithTitle:@"Pair Phone (NX Pad)…" action:@selector(showPanel:) keyEquivalent:@"n"];
     it.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift; it.target = pair_panel();
     return it;
 }

@@ -1,12 +1,13 @@
 // pad_net_apple.m as a game runs it, without a game: the npad layer stubbed, a front end that gives each phone the next player, and the pairing window opened at start
 // (DM_NXPAD_TEST_PAIR=1). It prints "READY <port> <code> <QR link>" (or "READY <port> - -" without the window) and serves until killed; t_netpad_host.py is the phone
 // that drives it: pairing by code and by QR token, wrong codes, the challenge, WELCOME, PONG, and a second game on the same Mac taking the same phone. The paired phones
-// go to DM_NXPAD_DIR, a folder of the test's, never the Mac's own. DM_NXPAD_TEST_PANEL=<file.png> shows the Mac's Pair iPhone… window (pad_net_panel_mac.m) instead and
+// go to DM_NXPAD_DIR, a folder of the test's, never the Mac's own. DM_NXPAD_TEST_PANEL=<file.png> shows the Mac's Pair Phone… window (pad_net_panel_mac.m) instead and
 // writes a picture of it to that file, to look at it without a game.
 #import <Cocoa/Cocoa.h>
 #include "../pad_net_apple.h"
 #include "../pad_net_panel_mac.h"
 #include "../dm.h"
+#include "../front.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -14,10 +15,19 @@
 uint64_t now_ns(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
 void dm_joy_attach(int player, uint32_t sides) { (void)player; (void)sides; }
 void dm_joy_set(int player, int side, uint64_t buttons, int32_t x, int32_t y) { (void)player; (void)side; (void)buttons; (void)x; (void)y; }
+void dm_touch_set(const dm_touch *t, int n) {   // the game's touch screen: what it was handed, one line to stderr (t_netpad_host.py reads them)
+    fprintf(stderr, "[test] touch %d", n);
+    for (int i = 0; i < n; i++) fprintf(stderr, " %u:%.3f,%.3f", t[i].id, t[i].x, t[i].y);
+    fprintf(stderr, "\n"); fflush(stderr);
+}
 void dm_motion_clear_hid(int player) { (void)player; }
 void dm_motion_clear_joy(int player, int side) { (void)player; (void)side; }
 void dm_motion_set_hid(int player, const float acc[3], const float rot[3], uint64_t t) { (void)player; (void)acc; (void)rot; (void)t; }
 void dm_motion_set_joy(int player, int side, const float acc[3], const float rot[3], uint64_t t) { (void)player; (void)side; (void)acc; (void)rot; (void)t; }
+
+// A four-player game that takes Joy-Con pairs and single ones: a fifth phone is linked but not used
+void dm_game_players_get(dm_game_players *o) { o->slots = 4; o->wanted = 0; o->playing = 1; o->styles = 0x1f; }
+int dm_player_use(int player) { return player >= 0 && player < 4; }
 
 static net_pad *g_slot[8];
 static int fe_player(net_pad *p) { for (int i = 0; i < 8; i++) if (g_slot[i] == p) return i; return -1; }

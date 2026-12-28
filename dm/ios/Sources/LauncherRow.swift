@@ -172,6 +172,7 @@ enum Symbols {
         "DM_STICK_DEADZONE_L": "l.joystick",
         "DM_STICK_DEADZONE_R": "r.joystick",
         "DM_SW2": "gamecontroller",
+        "DM_NXPAD": "iphone.gen3.radiowaves.left.and.right",
         "DM_NETWORK": "wifi",
         "DM_MIC": "mic",
         "DM_MIC_GAIN": "mic.and.signal.meter",

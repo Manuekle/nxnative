@@ -186,6 +186,9 @@ static void t_npads(void) {
     {   // GitHub issue #2237: more players than the game's maximum. The applet leaves the players past it out, so the game does not see them and open it again
         arg[0] = 1; arg[1] = 1; g_signals = 0;
         CHECK(h_hid_ShowCtrl(info, arg) == RES_OK && info[0] == 1 && dm_players_reported() == 1, "two players, one wanted: the applet answers one and one is reported");
+        dm_game_players gp; dm_game_players_get(&gp);
+        CHECK(gp.wanted == 1 && gp.playing == 1 && dm_player_use(0) == 1 && dm_player_use(1) == 2, "a phone is told: one player wanted, and the second controller plays as player 1");
+        CHECK(dm_player_use(-1) == 0 && dm_player_use(DM_PLAYERS) == 0, "no player, no use");
         CHECK(h_hid_GetStyle(&(uint32_t){1}) == 0 && buttons_of(1, STYLE_FULLKEY) == 0, "No2 reads as not connected");
         CHECK(g_signals == 1 && g_signalled == ev1, "No2's style event tells the game");
         CHECK(buttons_of(0, STYLE_FULLKEY) == (DM_BTN_Y | DM_BTN_B) && lx_of(0) == 300, "a maximum of one: the controller left out feeds player 1");
