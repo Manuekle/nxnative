@@ -2315,6 +2315,17 @@
         }
       }
     },
+    "This phone has no gyroscope. Tilting and shaking work, but aiming to the sides does not." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono no tiene giroscopio. Inclinar y agitar funcionan, pero apuntar hacia los lados no."
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
     "This phone has no motion sensors." : {
       "localizations" : {
         "es" : {

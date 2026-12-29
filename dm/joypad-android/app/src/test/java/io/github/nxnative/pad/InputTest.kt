@@ -6,6 +6,7 @@ import io.github.nxnative.pad.input.Buzz
 import io.github.nxnative.pad.input.BuzzPlanner
 import io.github.nxnative.pad.input.MotionProbe
 import io.github.nxnative.pad.input.MotionSource
+import io.github.nxnative.pad.input.TiltRate
 import io.github.nxnative.pad.input.TouchTracker
 import io.github.nxnative.pad.layout.Insets
 import io.github.nxnative.pad.layout.PadAction
@@ -29,6 +30,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** The fingers, the motor's commands, the motion test and the QR code: what the phone's own classes only pass on. */
 class InputTest {
@@ -182,6 +186,35 @@ class InputTest {
         assertEquals(Buzz.Off, p.next(0.0, 0.0, 0.0, 120))
         assertNull(p.next(0.0, 0.0, 0.0, 140))
         assertEquals(Buzz.Click(0.8), BuzzPlanner(clicks = true).next(0.0, 0.8, 0.9, 0))
+    }
+
+    /** A phone without a gyroscope, held leaning back and turned 40 degrees like a wheel in 0.3 s. */
+    @Test fun tiltTurnsWithoutAGyroscope() {
+        val noise = java.util.Random(1)
+        val dead = 0.06f   // rad/s: what a stick the phone moves leaves out (GyroMath)
+        fun run(turn: (Double) -> Double, shake: Float = 0f): List<Vec3> {
+            val rate = TiltRate()
+            return List(200) { n ->
+                val a = turn(n * 0.01)
+                fun hiss() = (noise.nextGaussian() * 0.004).toFloat()   // G: twice a phone accelerometer's at this rate
+                val jolt = if (shake > 0 && n in 50..90) shake * (if (n % 16 < 8) 1 else -1) else 0f
+                rate.next(Vec3((0.8 * sin(a)).toFloat() + hiss() + jolt, (-0.8 * cos(a)).toFloat() + hiss(), -0.6f + hiss()), 1_000_000_000L + n * 10_000_000L)
+            }
+        }
+        fun size(v: Vec3) = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+        val still = run({ 0.0 })
+        assertTrue("at rest " + still.maxOf(::size), still.maxOf(::size) < dead)
+        // Clockwise is a negative turn about the axis out of the screen, as a gyroscope has it. What can be told of it is the part
+        // across gravity: 0.64 of 40 degrees about z, and the lean the rest of it looks like
+        val wheel = run({ t -> Math.toRadians(40.0) * ((t - 0.5) / 0.3).coerceIn(0.0, 1.0) })
+        assertEquals(-0.64 * Math.toRadians(40.0), wheel.sumOf { it.z * 0.01 }, 0.05)
+        assertTrue(wheel.drop(130).maxOf(::size) < dead)
+        // A jolt to the sides is no turn
+        assertTrue(run({ 0.0 }, shake = 2.5f).maxOf(::size) < dead)
+        // The first sample after a pause starts over
+        val rate = TiltRate()
+        rate.next(Vec3(0f, -1f, 0f), 1_000_000_000L)
+        assertEquals(Vec3(), rate.next(Vec3(1f, 0f, 0f), 9_000_000_000L))
     }
 
     @Test fun motionTestSeesTheMovements() {

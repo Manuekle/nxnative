@@ -326,7 +326,7 @@ fun GyroStickPage(model: AppModel, pages: Pages, scope: ProfileScope.Game, mode:
     fun set(new: GyroStick?) = model.profiles.setGyro(scope, mode, new)
     Group(tr("Motion as a stick"), listOf(
         tr("For a game that reads no motion. Steering wheel: turn the phone and the stick goes that way, level is straight. Aim: sweep the phone and the stick follows while it moves. Your thumb still works. If the game reads motion too, turn off Send the phone's gyro in its profile."),
-    )) {
+    ) + noGyroNote(model)) {
         PickRow(pages, tr("Move a stick with the phone"), listOf("" to tr("Off"), "wheel" to tr("Steering wheel"), "aim" to tr("Aim")), gyro?.style?.id.orEmpty()) { new ->
             set(GyroStick.Style.entries.firstOrNull { it.id == new }?.let { (gyro ?: GyroStick()).copy(style = it) })
         }

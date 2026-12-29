@@ -43,9 +43,10 @@ class MotionSource(context: Context) : MotionFeed, SensorEventListener {
     // The sensors' thread only
     private var acc = Vec3(0f, 0f, -1f)
     private var gravity = Vec3(0f, 0f, -1f)
+    private val tilt = TiltRate()
 
     val isAvailable get() = accelerometer != null
-    /** Without a gyroscope (a few cheap phones) the game gets the tilt and the shakes, but no turning. */
+    /** Without a gyroscope (some cheap phones) the game gets the tilt (TiltRate) and the shakes, but no turn to the sides. */
     val hasGyro get() = gyroscope != null
 
     fun start() {
@@ -101,7 +102,7 @@ class MotionSource(context: Context) : MotionFeed, SensorEventListener {
                 acc = Vec3(-v[0] / G, -v[1] / G, -v[2] / G)
                 // A phone that does not tell gravity apart: what the accelerometer reads, smoothed over a tenth of a second
                 if (gravitySensor == null) gravity = Vec3(gravity.x + (acc.x - gravity.x) * 0.1f, gravity.y + (acc.y - gravity.y) * 0.1f, gravity.z + (acc.z - gravity.z) * 0.1f)
-                if (gyroscope == null) add(acc, Vec3(), event.timestamp)
+                if (gyroscope == null) add(acc, tilt.next(acc, event.timestamp), event.timestamp)
             }
             Sensor.TYPE_GRAVITY -> gravity = Vec3(-v[0] / G, -v[1] / G, -v[2] / G)
             Sensor.TYPE_GYROSCOPE -> add(acc, Vec3(v[0], v[1], v[2]), event.timestamp)

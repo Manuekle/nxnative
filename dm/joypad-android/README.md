@@ -12,7 +12,7 @@ Status: its layouts, profiles, keys, sticks, vibration, motion and packets give 
 
 ## What you need
 
-- A phone with Android 8.0 or later, on the same Wi-Fi network as the Mac. A gyroscope for aiming and swings (without one, tilting and shaking still work), and a vibration motor whose strength can be set for rumble worth the name.
+- A phone with Android 8.0 or later, on the same Wi-Fi network as the Mac. A gyroscope for aiming and swings (without one, tilting and shaking still work, and the app says so in the settings), and a vibration motor whose strength can be set for rumble worth the name.
 - The Android SDK with platform 37 (Android Studio brings it), and a JDK, 17 or later. Its folder goes in `local.properties` (`sdk.dir=…`; git ignores it) or in `ANDROID_HOME`.
 - A game packed with a host that has the NX Pad receiver, as for the iPhone.
 
@@ -36,7 +36,7 @@ The app asks for the camera when you scan a QR code, and on an Android that guar
 ## What differs from the iPhone
 
 - The vibration: an iPhone's Taptic Engine takes a strength and a sharpness; most Android motors take a strength only, and some just on and off. The app uses what the phone has: strength where it can be set, the short click primitives for hits where the motor has them. How good it feels depends on the phone.
-- The motion: the accelerometer and the gyroscope at 100 samples a second, turned to match the way the screen is.
+- The motion: the accelerometer and the gyroscope at 100 samples a second, turned to match the way the screen is. Some cheap phones have no gyroscope (a Galaxy J6, for one): the app works out the tilting from the accelerometer (`TiltRate`), so steering follows the hand; a turn to the sides cannot be known.
 - The system's back and home gestures: the screen's edges are kept for the sticks as far as Android allows; a swipe from the edge shows the system bars first.
 - The keys of the paired Macs are sealed by the Android Keystore and left out of backups; the settings and the profiles are in them.
 

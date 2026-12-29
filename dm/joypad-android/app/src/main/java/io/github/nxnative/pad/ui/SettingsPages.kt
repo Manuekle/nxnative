@@ -135,11 +135,15 @@ fun ControllerGroups(model: AppModel, pages: Pages, scope: ProfileScope) {
             FormRow { RumbleSamples(model, scope) }
         }
     }
-    Group(tr("Motion"), listOf(tr("The game reads the phone's movement as the Joy-Cons' motion sensors: aiming, tilting, shaking."))) {
+    Group(tr("Motion"), listOf(tr("The game reads the phone's movement as the Joy-Cons' motion sensors: aiming, tilting, shaking.")) + noGyroNote(model)) {
         ToggleRow(tr("Send the phone's gyro"), s.motion) { on -> set({ it.copy(motion = on) }, { it.copy(motion = on) }) }
         ActionRow(tr("Test motion and vibration"), chevron = true) { pages.open(Page.Motion(scope)) }
     }
 }
+
+/** What a phone without a gyroscope cannot do, said where motion is chosen. */
+fun noGyroNote(model: AppModel) =
+    if (model.motion.isAvailable && !model.motion.hasGyro) listOf(tr("This phone has no gyroscope. Tilting and shaking work, but aiming to the sides does not.")) else emptyList()
 
 /** Four buzzes to feel the vibration settings with. */
 @Composable
