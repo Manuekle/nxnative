@@ -80,6 +80,8 @@ final class AppModel {
     private(set) var notice: String?
     /// A line the games screen shows: why the phone came back to it.
     private(set) var connectNotice: String?
+    /// The game on the screen is new to this phone: the player picks the controller for it.
+    var choosing: ProfileScope?
 
     // Pairing
     var showPairing = false
@@ -228,6 +230,7 @@ final class AppModel {
         endAllSessions()
         offline = true
         offlineGame = scope
+        choosing = nil
         offlineLights = Self.defaultLights(0)
         hold(profiles.settings(scope).mode)
         enterController()
@@ -366,7 +369,8 @@ final class AppModel {
     /// What the fingers hold and the phone's own motion, to the screen and the game.
     private func send() {
         let out = mapper.map(touched.keys, time: ProcessInfo.processInfo.systemUptime)
-        var new = InputFrame(keys: out.shown, leftStick: touched.leftStick, rightStick: touched.rightStick, touches: touched.touches, shifted: out.shifted)
+        var new = InputFrame(keys: out.shown, leftStick: touched.leftStick, rightStick: touched.rightStick, touches: touched.touches, shifted: out.shifted,
+                             locked: out.locked, arming: mapper.arming)
         var sent = new   // the screen draws the thumb's own tilt, the game gets what the stick's rule makes of it
         var pressed: Set<PadButton> = []
         for side in Side.allCases {
@@ -400,6 +404,14 @@ final class AppModel {
         let center = gyroCenter ?? (button == nil ? 0 : GyroMath.wheelAngle(gravity: now.gravity))
         gyroCenter = center
         return GyroMath.tilt(gyro, gravity: now.gravity, rate: now.rot, center: center)
+    }
+
+    /// The lock key: a key stays held without the finger, until it is tapped again or the lock key is.
+    func toggleLock() {
+        mapper.lock(settings.custom(mode).lock.map { .button($0) })
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        if mapper.arming { showNotice(String(localized: "Tap the button to lock")) }
+        send()
     }
 
     private func beat(while on: Bool) {
@@ -507,6 +519,7 @@ final class AppModel {
         case .background:
             if !suspended {
                 suspended = true
+                clearInput()   // nothing stays locked while the phone is away
                 for s in sessions { s.link.suspend() }
                 motion.stop()
                 rumble.stop()
@@ -623,6 +636,24 @@ final class AppModel {
         s.shown.withLock { $0 = true }
         s.link.setMotion(motion)
         hold(s.mode)
+        choosing = id.hasPrefix("address:") || !profiles.isNew(s.gameKey) ? nil : scope
+    }
+
+    /// The player picked a controller for a game, or closed the question: what it plays with now is the pick.
+    func choose(_ use: ProfileUse?, for scope: ProfileScope) {
+        if let key = scope.gameKey { profiles.setUse(use ?? profiles.use(key), scope) }
+        refreshMode(scope)
+    }
+
+    /// The controller of a game changed: the phone is held as it says, when that game is on the screen.
+    func refreshMode(_ scope: ProfileScope) {
+        guard scope == self.scope else { return }
+        if let active, !offline {
+            setMode(wantedMode(active) ?? settings.mode, of: active)
+        } else if mode != settings.mode {
+            hold(settings.mode)
+        }
+        applySettings()
     }
 
     private func endSession(_ id: String, notice: String?) {

@@ -54,14 +54,17 @@ struct ControlView: View {
     var body: some View {
         switch control.kind {
         case let .key(key, shape, cap):
-            KeyView(shape: shape, cap: cap, pressed: frame.keys.contains(key), shifted: frame.shifted, theme: theme)
+            KeyView(shape: shape, cap: cap, pressed: frame.keys.contains(key), locked: frame.locked.contains(key), shifted: frame.shifted, theme: theme)
         case let .cluster(cluster):
-            ClusterView(cluster: cluster, pressed: frame.keys, shifted: frame.shifted, theme: theme)
+            ClusterView(cluster: cluster, pressed: frame.keys, locked: frame.locked, shifted: frame.shifted, theme: theme)
         case let .stick(side, ring, knob):
             StickView(ring: ring, knob: knob,
                       value: frame[side],
                       clicked: frame.keys.contains(.button(side == .left ? .ls : .rs)),
                       accent: theme.accent(side), theme: theme)
+        case let .action(.lock, radius):
+            LockButtonView(radius: radius, caption: control.caption, locked: control.holds.map { frame.locked.contains(.button($0)) } ?? !frame.locked.isEmpty,
+                           arming: frame.arming, theme: theme)
         case let .action(action, radius):
             MenuButtonView(radius: radius, theme: theme, symbol: action == .switchGame ? "arrow.left.arrow.right" : "gearshape.fill")
         case .screen(let size):
@@ -123,6 +126,8 @@ struct KeyView: View {
     let shape: KeyShape
     let cap: KeyCap
     let pressed: Bool
+    /// It stays held with no finger on it.
+    var locked = false
     var shifted = false
     let theme: PadTheme
 
@@ -143,11 +148,23 @@ struct KeyView: View {
         }
         .frame(width: size.width, height: size.height)
         .background(outline.stroke(pressed && theme.light ? Wii.blueSoft : .clear, lineWidth: 8))
+        .overlay(alignment: .top) {   // on the rim, clear of the label
+            if locked {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 9, weight: .black))
+                    .foregroundStyle(theme.labelPressed)
+                    .frame(width: 18, height: 18)
+                    .background(Circle().fill(theme.keyPressedEdge))
+                    .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 1))
+                    .offset(y: -7)
+            }
+        }
         .scaleEffect(pressed ? 0.93 : 1)
         .animation(.easeOut(duration: 0.06), value: pressed)
     }
 
-    /// The label, and under it what the key does in this game; a dot marks a key a tap leaves held, a bolt a turbo one.
+    /// The label, and under it what the key does in this game; an open lock marks a key a tap locks (on the rim, closed, a key that is
+    /// locked), a bolt a turbo one.
     private func face(_ size: CGSize) -> some View {
         let color = pressed ? theme.labelPressed : theme.label
         let short = min(size.width, size.height)
@@ -165,12 +182,12 @@ struct KeyView: View {
         .frame(maxWidth: size.width * (isCircle ? 0.72 : 0.86))   // a circle is narrower where the caption is
         .overlay(alignment: .top) {
             HStack(spacing: 2) {
-                if cap.latch { Circle().frame(width: 5, height: 5) }
-                if cap.turbo { Image(systemName: "bolt.fill").font(.system(size: 7, weight: .black)) }
+                if cap.latch && !locked { Image(systemName: "lock.open.fill").font(.system(size: 8, weight: .black)) }
+                if cap.turbo { Image(systemName: "bolt.fill").font(.system(size: 8, weight: .black)) }
             }
-            .frame(height: 5)
+            .frame(height: 6)
             .foregroundStyle(pressed ? theme.labelPressed : theme.led)
-            .offset(y: -5)
+            .offset(y: -6)
         }
     }
 
@@ -210,6 +227,7 @@ struct KeyLabelView: View {
 struct ClusterView: View {
     let cluster: Cluster
     let pressed: Set<PadKey>
+    let locked: Set<PadKey>
     let shifted: Bool
     let theme: PadTheme
 
@@ -217,7 +235,7 @@ struct ClusterView: View {
         ZStack {
             ForEach(0..<4, id: \.self) { i in
                 KeyView(shape: .circle(cluster.keyRadius), cap: cluster.caps[i],
-                        pressed: pressed.contains(.button(cluster.keys[i])), shifted: shifted, theme: theme)
+                        pressed: pressed.contains(.button(cluster.keys[i])), locked: locked.contains(.button(cluster.keys[i])), shifted: shifted, theme: theme)
                     .offset(x: Cluster.offsets[i].dx * cluster.gap, y: Cluster.offsets[i].dy * cluster.gap)
             }
         }
@@ -278,6 +296,37 @@ struct MenuButtonView: View {
             .background(Circle().fill(LinearGradient(colors: theme.key, startPoint: .top, endPoint: .bottom)))
             .overlay(Circle().stroke(theme.keyEdge, lineWidth: theme.light ? 2 : 1))
             .shadow(color: (theme.light ? Wii.shadow : .black).opacity(0.2), radius: 3, y: 2)
+    }
+}
+
+/// The lock key: lit while a key is locked, ringed while it waits for the key to lock. Its caption says what it holds.
+struct LockButtonView: View {
+    let radius: CGFloat
+    let caption: String?
+    let locked: Bool
+    let arming: Bool
+    let theme: PadTheme
+
+    var body: some View {
+        let ink = locked ? theme.labelPressed : theme.label
+        VStack(spacing: 0) {
+            Image(systemName: locked ? "lock.fill" : "lock.open.fill")
+                .font(.system(size: radius * (caption == nil ? 0.8 : 0.66), weight: .bold))
+            if let caption {
+                Text(verbatim: caption)
+                    .font(AppFont.key(max(7.5, radius * 0.4)))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: radius * 1.6)
+            }
+        }
+        .foregroundStyle(ink)
+        .frame(width: radius * 2, height: radius * 2)
+        .background(Circle().fill(LinearGradient(colors: locked ? theme.keyPressed : theme.key, startPoint: .top, endPoint: .bottom)))
+        .overlay(Circle().stroke(locked ? theme.keyPressedEdge : theme.keyEdge, lineWidth: theme.light ? 2 : 1))
+        .background(Circle().stroke(theme.led.opacity(arming ? 0.9 : 0), lineWidth: 7))
+        .shadow(color: (theme.light ? Wii.shadow : .black).opacity(0.2), radius: 3, y: 2)
+        .animation(.easeOut(duration: 0.12), value: arming)
     }
 }
 

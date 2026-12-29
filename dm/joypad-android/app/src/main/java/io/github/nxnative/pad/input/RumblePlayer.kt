@@ -11,6 +11,7 @@ import android.os.VibratorManager
 import io.github.nxnative.pad.link.Vibration
 import io.github.nxnative.pad.model.PadMode
 import io.github.nxnative.pad.model.RumbleTuning
+import io.github.nxnative.pad.model.tr
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -108,8 +109,10 @@ class BuzzPlanner(private val clicks: Boolean) {
  */
 class RumblePlayer(context: Context) {
     /** Something to feel without a game (the vibration test). */
-    enum class Sample(val title: String) {
+    enum class Sample(private val english: String) {
         ENGINE("Engine"), BUMP("Bumps"), BLAST("Blast"), COIN("Coin");
+
+        val title get() = tr(english)
 
         /** The actuators' state at [time] seconds, null once it is over. */
         fun motors(time: Double): Vibration? = when (this) {

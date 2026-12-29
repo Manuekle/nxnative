@@ -48,6 +48,8 @@ class TouchTracker {
         data class Screen(val slot: Int, val area: Box) : Owner
         data class Camera(val side: Side, val origin: Pt, val area: CameraArea) : Owner
         data class Action(val action: PadAction, val inside: Boolean) : Owner
+        /** It did its work as it landed. */
+        data object Spent : Owner
     }
 
     private val owners = mutableMapOf<Int, Owner>()
@@ -58,7 +60,8 @@ class TouchTracker {
     /** The fingers on the touch screen area, by slot. */
     private val screen = sortedMapOf<Int, TouchPoint>()
 
-    fun begin(id: Int, p: Pt, time: Long) {
+    /** The action the finger did as it landed, if any: the lock key's, with the keys the other fingers hold. */
+    fun begin(id: Int, p: Pt, time: Long): PadAction? {
         val c = layout.control(p)
         owners[id] = when (val kind = c?.kind) {
             null -> Owner.Keys(emptySet())   // on nothing yet; it may slide onto a key
@@ -71,7 +74,7 @@ class TouchTracker {
                 sticks[kind.side] = vector(p, origin, kind.ring)
                 Owner.Stick(kind.side, origin, kind.ring, time, 0.0, lastTap[kind.side]?.let { time - it < DOUBLE_TAP_MS } ?: false, kept, p)
             }
-            is Control.Kind.Action -> Owner.Action(kind.action, true)
+            is Control.Kind.Action -> if (kind.action == PadAction.LOCK) Owner.Spent else Owner.Action(kind.action, true)
             is Control.Kind.Screen -> {
                 val slot = (0 until Wire.MAX_TOUCHES).firstOrNull { it !in screen }
                 if (slot == null) Owner.Keys(emptySet()) else {
@@ -90,6 +93,7 @@ class TouchTracker {
             }
             else -> Owner.Keys(layout.keys(p, emptySet()))
         }
+        return PadAction.LOCK.takeIf { owners[id] == Owner.Spent }
     }
 
     fun move(id: Int, p: Pt) {
@@ -105,6 +109,7 @@ class TouchTracker {
                 sticks[it.side] = Vec2(if (it.area.flipX) -v.x else v.x, if (it.area.flipY) -v.y else v.y)
             }
             is Owner.Action -> owner.copy(inside = layout.control(owner.action)?.let { it.score(p) <= it.slop } ?: false)
+            Owner.Spent -> owner
         }
     }
 

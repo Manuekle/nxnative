@@ -1,24 +1,34 @@
 {
   "format": 1,
-  "about": "NX Pad's built-in game profiles, bundled by the iPhone and the Android app alike (dm/joypad/README.md, Game profiles). A player's own changes are kept on the phone, on top of these.",
+  "about": "NX Pad's built-in game profiles, bundled by the iPhone and the Android app alike (dm/joypad/README.md, Game profiles). A player's own controller is kept on the phone. `words` has the tips and the labels in the phone's language, by the English text.",
+  "words": {
+    "es": {
+      "Go": "Acelerar", "Brake": "Frenar", "Look back": "Mirar atrás", "Item": "Objeto", "Drift": "Derrapar",
+      "Shoot": "Tirar", "Pass": "Pase", "Tackle": "Entrada", "Dash": "Correr", "Lob": "Pase alto", "Switch": "Cambiar", "Dodge": "Esquivar",
+      "Attack": "Ataque", "Special": "Especial", "Jump": "Saltar", "Grab": "Agarrar", "Shield": "Escudo",
+      "Spin": "Girar", "Crouch": "Agacharse", "Star Bits": "Trozos", "Camera": "Cámara", "OK": "Aceptar", "Back": "Atrás",
+      "Held sideways like a wheel: steer with the stick. The lock keeps Go pressed: one tap locks it, another lets it go. If the kart drives by itself, turn off Smart Steering and Auto-Accelerate in the game.": "En horizontal, como un volante: gira con la palanca. El candado deja Acelerar pulsado: un toque lo bloquea y otro lo suelta. Si el kart se conduce solo, apaga la dirección asistida y la aceleración automática en el juego.",
+      "Hold A to charge a shot. Shake dodges, as shaking the phone does.": "Mantén A para cargar el tiro. Esquivar también funciona agitando el teléfono.",
+      "The names are the game's own defaults; change them here if you change the controls in the game.": "Los nombres son los controles de fábrica del juego; cámbialos aquí si cambias los controles en el juego.",
+      "One player, or two with Co-Star. Spin is on X, Y and the Spin key, and on shaking the phone.": "Un jugador, o dos con el modo cooperativo. Girar está en X, en Y, en el botón Girar y al agitar el teléfono.",
+      "Menus, soccer and Twin Swords take a pair; the other sports take one Joy-Con. Hold the phone firmly when you swing.": "Los menús, el fútbol y las espadas dobles usan los dos Joy-Con; los demás deportes, uno. Sujeta bien el teléfono al moverlo.",
+      "Up to four players, each with a phone. A rolls the dice and picks, B goes back.": "Hasta cuatro jugadores, cada uno con un teléfono. A lanza el dado y elige, B vuelve atrás."
+    }
+  },
   "games": [
     {
       "id": "0100152000022000",
       "title": "Mario Kart 8 Deluxe",
       "players": 4,
       "mode": "right",
-      "tip": "Held sideways like a wheel: steer with the stick, or tilt with tilt controls on in the game. Auto keeps Go held, so the thumb is free to drift.",
+      "tip": "Held sideways like a wheel: steer with the stick. The lock keeps Go pressed: one tap locks it, another lets it go. If the kart drives by itself, turn off Smart Steering and Auto-Accelerate in the game.",
       "rumble": { "steady": 0.45, "hits": 1.0 },
       "labels": {
         "pair": { "a": "Go", "b": "Brake", "x": "Look back", "l": "Item", "zl": "Item", "r": "Drift", "zr": "Drift" },
         "left": { "down": "Go", "left": "Brake", "right": "Look back", "leftSL": "Item", "leftSR": "Drift" },
         "right": { "x": "Go", "a": "Brake", "y": "Look back", "rightSL": "Item", "rightSR": "Drift" }
       },
-      "extras": {
-        "pair": [ { "id": "auto", "sends": "a", "label": "Auto", "latch": true, "side": "right", "x": 158, "up": 244 } ],
-        "left": [ { "id": "auto", "sends": "down", "label": "Auto", "latch": true, "side": "right", "x": 236, "up": 110 } ],
-        "right": [ { "id": "auto", "sends": "x", "label": "Auto", "latch": true, "side": "left", "x": 226, "up": 110 } ]
-      }
+      "lock": { "pair": "a", "left": "down", "right": "x" }
     },
     {
       "id": "010019401051C000",
@@ -68,6 +78,19 @@
       "mode": "pair",
       "tip": "Menus, soccer and Twin Swords take a pair; the other sports take one Joy-Con. Hold the phone firmly when you swing.",
       "rumble": { "steady": 1.0, "hits": 1.0 }
+    },
+    {
+      "id": "0100965017338000",
+      "title": "Super Mario Party Jamboree",
+      "players": 4,
+      "mode": "pair",
+      "tip": "Up to four players, each with a phone. A rolls the dice and picks, B goes back.",
+      "rumble": { "steady": 0.9, "hits": 1.0 },
+      "labels": {
+        "pair": { "a": "OK", "b": "Back" },
+        "left": { "down": "OK", "left": "Back" },
+        "right": { "x": "OK", "a": "Back" }
+      }
     }
   ]
 }

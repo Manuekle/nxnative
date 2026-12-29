@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import io.github.nxnative.pad.model.Side
+import io.github.nxnative.pad.model.tr
 
 /**
  * What the controller is made of: its shells, rails and accents, its keys (resting and pressed), its sticks, the player lights and the
@@ -12,7 +13,7 @@ import io.github.nxnative.pad.model.Side
  */
 @Immutable
 data class PadTheme(
-    val id: String, val name: String,
+    val id: String, private val english: String,
     /** A light theme: the striped Wii background around the shells and the status on a white card. */
     val light: Boolean,
     private val leftBody: Brush, private val rightBody: Brush, val bodyEdge: Color, private val leftRail: Color, private val rightRail: Color,
@@ -21,6 +22,8 @@ data class PadTheme(
     val well: Brush, val wellEdge: Color, val knob: Brush, val led: Color, val backdrop: Color, val statusText: Color, val statusMuted: Color,
     val swatch: Pair<Color, Color>,
 ) {
+    val name get() = tr(english)
+
     fun body(side: Side) = if (side == Side.LEFT) leftBody else rightBody
     fun rail(side: Side) = if (side == Side.LEFT) leftRail else rightRail
     fun accent(side: Side) = if (side == Side.LEFT) leftAccent else rightAccent

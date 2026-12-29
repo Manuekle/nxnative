@@ -26,13 +26,16 @@ import io.github.nxnative.pad.model.BuiltInProfile
 import io.github.nxnative.pad.model.GyroStick
 import io.github.nxnative.pad.model.InputFrame
 import io.github.nxnative.pad.model.PadButton
+import io.github.nxnative.pad.model.PadKey
 import io.github.nxnative.pad.model.PadMode
 import io.github.nxnative.pad.model.PairStore
 import io.github.nxnative.pad.model.ProfileScope
 import io.github.nxnative.pad.model.ProfileStore
+import io.github.nxnative.pad.model.ProfileUse
 import io.github.nxnative.pad.model.Side
 import io.github.nxnative.pad.model.StickRule
 import io.github.nxnative.pad.model.Vec2
+import io.github.nxnative.pad.model.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -107,6 +110,9 @@ class AppModel(context: Context, private val phone: Phone) {
     /** A line the games screen shows: why the phone came back to it. */
     var connectNotice by mutableStateOf<String?>(null)
         private set
+    /** The game on the screen is new to this phone: the player picks the controller for it. */
+    var choosing by mutableStateOf<ProfileScope.Game?>(null)
+        private set
 
     // Pairing
     var showPairing by mutableStateOf(false)
@@ -173,20 +179,20 @@ class AppModel(context: Context, private val phone: Phone) {
     /** A line about the players, under the phone's own. */
     val playersText: String? get() {
         if (offline || active == null) return null
-        if (info?.use == GameInfo.Use.UNUSED) return "This game has no place for another player now. NX Pad stays ready."
+        if (info?.use == GameInfo.Use.UNUSED) return tr("This game has no place for another player now. NX Pad stays ready.")
         val parts = listOfNotNull(
-            info?.phones?.takeIf { it > 1 }?.let { "$it phones" },
-            playerLimit?.let { if (it == 1) "one-player game" else "up to $it players" },
+            info?.phones?.takeIf { it > 1 }?.let { tr("%lld phones", it) },
+            playerLimit?.let { if (it == 1) tr("one-player game") else tr("up to %lld players", it) },
         )
         return parts.joinToString(" · ").replaceFirstChar { it.uppercase() }.ifEmpty { null }
     }
 
-    val statusText: String get() = if (offline) "Offline test" else when (val s = status) {
-        LinkStatus.Idle -> "Not connected"
-        LinkStatus.Connecting -> "Connecting…"
-        LinkStatus.Waiting -> "Waiting for the game…"
-        LinkStatus.Connected -> player?.let { "Player ${it + 1}" } ?: "Press a button to play"
-        LinkStatus.Lost -> "Reconnecting…"
+    val statusText: String get() = if (offline) tr("Offline test") else when (val s = status) {
+        LinkStatus.Idle -> tr("Not connected")
+        LinkStatus.Connecting -> tr("Connecting…")
+        LinkStatus.Waiting -> tr("Waiting for the game…")
+        LinkStatus.Connected -> player?.let { tr("Player %lld", it + 1) } ?: tr("Press a button to play")
+        LinkStatus.Lost -> tr("Reconnecting…")
         is LinkStatus.Failed -> s.message
     }
 
@@ -230,6 +236,7 @@ class AppModel(context: Context, private val phone: Phone) {
         endAllSessions()
         offline = true
         offlineGame = scope
+        choosing = null
         offlineLights = defaultLights(0)
         hold(profiles.settings(scope).mode)
         enterController()
@@ -254,7 +261,7 @@ class AppModel(context: Context, private val phone: Phone) {
         val next = sessions[(i + 1) % sessions.size]
         activate(next.id)
         rumble.press()
-        showNotice("Now playing ${next.title}")
+        showNotice(tr("Now playing %@", next.title))
     }
 
     fun switchTo(id: String) {
@@ -336,9 +343,9 @@ class AppModel(context: Context, private val phone: Phone) {
                 PairState.Done(outcome.macName, outcome.game)
             }
             is PairAttempt.Outcome.Wrong -> PairState.Failed(
-                if (outcome.renewed) "Wrong code. After too many tries the Mac shows a new one: type that one." else "Wrong code. Check the numbers on the Mac.")
-            PairAttempt.Outcome.Closed -> PairState.Failed("No pairing window is open. In the game on your Mac, choose Controllers > Pair Phone…, then type the code it shows.")
-            PairAttempt.Outcome.NoAnswer -> PairState.Failed("No Mac answered. Open a game on your Mac and its Controllers > Pair Phone… window, on the same Wi-Fi as this phone.")
+                if (outcome.renewed) tr("Wrong code. After too many tries the Mac shows a new one: type that one.") else tr("Wrong code. Check the numbers on the Mac."))
+            PairAttempt.Outcome.Closed -> PairState.Failed(tr("No pairing window is open. In the game on your Mac, choose Controllers > Pair Phone…, then type the code it shows."))
+            PairAttempt.Outcome.NoAnswer -> PairState.Failed(tr("No Mac answered. Open a game on your Mac and its Controllers > Pair Phone… window, on the same Wi-Fi as this phone."))
         }
         rumble.press()
     }
@@ -351,10 +358,18 @@ class AppModel(context: Context, private val phone: Phone) {
         send()
     }
 
+    /** The lock key: a key stays held without the finger, until it is tapped again or the lock key is. */
+    fun toggleLock() {
+        mapper.lock(settings.custom(mode).lock?.let { PadKey.Button(it) })
+        rumble.press()
+        if (mapper.arming) showNotice(tr("Tap the button to lock"))
+        send()
+    }
+
     /** What the fingers hold and the phone's own motion, to the screen and the game. */
     private fun send() {
         val out = mapper.map(touched.keys, SystemClock.elapsedRealtimeNanos() / 1e9)
-        var new = touched.copy(keys = out.shown, shifted = out.shifted)
+        var new = touched.copy(keys = out.shown, shifted = out.shifted, locked = out.locked, arming = mapper.arming)
         var sent = new   // the screen draws the thumb's own tilt, the game gets what the stick's rule makes of it
         val pressed = mutableSetOf<PadButton>()
         for (side in Side.entries) {
@@ -414,7 +429,7 @@ class AppModel(context: Context, private val phone: Phone) {
     /** A touch screen area for a game whose host takes none: say why it does nothing, once. */
     private fun checkTouch() {
         val none = settings.custom(mode).touchScreen && !offline && active?.takesTouch == false
-        if (none && !toldNoTouch) showNotice("This game's app was built before the touch screen area, and takes no touches from it")
+        if (none && !toldNoTouch) showNotice(tr("This game's app was built before the touch screen area, and takes no touches from it"))
         toldNoTouch = none
     }
 
@@ -499,6 +514,7 @@ class AppModel(context: Context, private val phone: Phone) {
             }
         } else {
             suspended = true
+            clearInput()   // nothing stays locked while the phone is away
             sessions.forEach { it.link.suspend() }
             rumble.stop()
             browser.stop()
@@ -544,7 +560,7 @@ class AppModel(context: Context, private val phone: Phone) {
                 enterController()
             }
         } else if (screen == Screen.CONTROLLER) {
-            showNotice(if (joined.size == 1) "${first.title} is open: ⇄ switches to it" else "More games are open: ⇄ switches between them")
+            showNotice(if (joined.size == 1) tr("%@ is open: ⇄ switches to it", first.title) else tr("More games are open: ⇄ switches between them"))
         }
     }
 
@@ -553,7 +569,7 @@ class AppModel(context: Context, private val phone: Phone) {
         val now = System.nanoTime()
         for ((id, since) in missing.toMap()) if (now - since >= 2_000_000_000) {
             missing -= id
-            sessions.firstOrNull { it.id == id }?.let { endSession(id, "${it.title} closed") }
+            sessions.firstOrNull { it.id == id }?.let { endSession(id, tr("%@ closed", it.title)) }
         }
     }
 
@@ -589,6 +605,22 @@ class AppModel(context: Context, private val phone: Phone) {
         s.shown = true
         s.link.setMotion(motion)
         hold(s.mode)
+        choosing = (scope as? ProfileScope.Game)?.takeIf { !id.startsWith("address:") && profiles.isNew(it.key) }
+    }
+
+    /** The player picked a controller for a game, or closed the question ([use] null): what it plays with now is the pick. */
+    fun pick(use: ProfileUse?, scope: ProfileScope.Game) {
+        profiles.setUse(use ?: profiles.use(scope.key), scope)
+        refreshMode(scope)
+    }
+
+    /** The controller of a game changed: the phone is held as it says, when that game is on the screen. */
+    fun refreshMode(scope: ProfileScope) {
+        if (choosing == scope) choosing = null
+        if (scope != this.scope) return
+        val to = active
+        if (to != null && !offline) change(wantedMode(to) ?: settings.mode, to) else if (mode != settings.mode) hold(settings.mode)
+        applySettings()
     }
 
     private fun endSession(id: String, notice: String?) {
@@ -697,9 +729,9 @@ class AppModel(context: Context, private val phone: Phone) {
             if (new == null || new == s.mode) return@launch
             change(new, s)
             if (s.id == activeID) showNotice(when (new) {
-                PadMode.PAIR -> "The game takes a Joy-Con pair now"
-                PadMode.LEFT -> "The game takes one Joy-Con now: the left one, held sideways"
-                PadMode.RIGHT -> "The game takes one Joy-Con now: the right one, held sideways"
+                PadMode.PAIR -> tr("The game takes a Joy-Con pair now")
+                PadMode.LEFT -> tr("The game takes one Joy-Con now: the left one, held sideways")
+                PadMode.RIGHT -> tr("The game takes one Joy-Con now: the right one, held sideways")
             })
         }
     }
@@ -715,7 +747,7 @@ class AppModel(context: Context, private val phone: Phone) {
         endSession(s.id, null)
         if (mac != null) sessions.filter { it.macID == mac }.forEach { endSession(it.id, null) }
         pairingFor = name
-        pairState = PairState.Failed("This Mac does not know this phone (any more). Pair it again with the code the Mac shows.")
+        pairState = PairState.Failed(tr("This Mac does not know this phone (any more). Pair it again with the code the Mac shows."))
         showPairing = true
     }
 

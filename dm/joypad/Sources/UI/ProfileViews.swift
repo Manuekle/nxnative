@@ -194,8 +194,156 @@ struct ProfileListView: View {
     }
 
     private func detail(_ key: String) -> String {
-        if model.profiles.isCustomized(key) { return String(localized: "Changed by you") }
-        return BuiltInProfile.named(key) == nil ? String(localized: "As the general settings") : String(localized: "NX Pad's profile")
+        switch model.profiles.use(key) {
+        case .standard: return String(localized: "Default controller")
+        case .game: return String(localized: "NX Pad's profile")
+        case .custom: return String(localized: "Your own controller")
+        }
+    }
+}
+
+/// The controllers there are for a game: NX Pad's for it, the default one and the player's own.
+struct ControllerChoice {
+    let use: ProfileUse
+    let title: String
+    let detail: String
+    let symbol: String
+
+    @MainActor
+    static func all(_ scope: ProfileScope, _ profiles: ProfileStore) -> [ControllerChoice] {
+        guard case let .game(key, title) = scope else { return [] }
+        var list: [ControllerChoice] = []
+        if BuiltInProfile.named(key) != nil {
+            list.append(ControllerChoice(use: .game, title: title, detail: String(localized: "Made for this game: each button says what it does"), symbol: "star.fill"))
+        }
+        list.append(ControllerChoice(use: .standard, title: String(localized: "Default"), detail: String(localized: "The plain controller, as in Settings"), symbol: "gamecontroller.fill"))
+        list.append(ControllerChoice(use: .custom, title: String(localized: "Custom"),
+                                     detail: profiles.hasOwn(key) ? String(localized: "Yours for this game") : String(localized: "Make your own: move and change any button"), symbol: "slider.horizontal.3"))
+        return list
+    }
+}
+
+/// Rows of a form: which controller the game is played with, and a way to change it. What is changed is the player's own controller,
+/// started from the one picked.
+struct ControllerChoiceRows: View {
+    @Environment(AppModel.self) private var model
+    let scope: ProfileScope
+    /// How the phone is held now: the side the editor opens on.
+    let mode: PadMode
+    @State private var editing: PadMode?
+    @State private var asking = false
+
+    private var key: String { scope.gameKey ?? "" }
+
+    var body: some View {
+        let use = model.profiles.use(key)
+        ForEach(ControllerChoice.all(scope, model.profiles), id: \.use) { choice in
+            Button {
+                if choice.use == .custom, !model.profiles.hasOwn(key) { startOwn() } else { model.choose(choice.use, for: scope) }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: choice.symbol)
+                        .foregroundStyle(use == choice.use ? Wii.blue : Wii.muted)
+                        .frame(width: 24)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: choice.title).font(AppFont.wii(15)).foregroundStyle(Wii.textStrong)
+                        Text(verbatim: choice.detail).font(.system(size: 12)).foregroundStyle(Wii.muted)
+                    }
+                    Spacer()
+                    if use == choice.use {
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Wii.blue)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(use == choice.use ? .isSelected : [])
+        }
+        Button {
+            if use == .custom { editing = mode } else if model.profiles.hasOwn(key) { asking = true } else { startOwn() }
+        } label: {
+            Label("Change the buttons…", systemImage: "pencil").font(.system(size: 16, weight: .medium)).foregroundStyle(Wii.blueText)
+        }
+        .confirmationDialog("You already have your own controller for this game.", isPresented: $asking, titleVisibility: .visible) {
+            Button("Change mine") {
+                model.choose(.custom, for: scope)
+                editing = mode
+            }
+            Button("Start again from this one", role: .destructive) { startOwn() }
+        }
+        .fullScreenCover(item: $editing) { LayoutEditor(scope: scope, mode: $0) }
+    }
+
+    private func startOwn() {
+        model.profiles.startOwn(from: model.profiles.use(key), scope)
+        model.refreshMode(scope)
+        editing = mode
+    }
+}
+
+/// The first time a phone joins a game: which controller to play it with.
+struct ProfileChooser: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let scope: ProfileScope
+    @State private var editing: PadMode?
+
+    private var title: String {
+        if case .game(_, let title) = scope { return title }
+        return ""
+    }
+
+    var body: some View {
+        let now = model.profiles.use(scope.gameKey ?? "")
+        VStack(spacing: 14) {
+            VStack(spacing: 3) {
+                Text(verbatim: title).font(AppFont.wii(13)).foregroundStyle(Wii.blueText)
+                Text("Which controller do you want?").font(AppFont.wii(20)).foregroundStyle(Wii.textStrong)
+            }
+            HStack(spacing: 12) {
+                ForEach(ControllerChoice.all(scope, model.profiles), id: \.use) { choice in
+                    Button { pick(choice.use) } label: { card(choice, recommended: choice.use == now) }
+                        .buttonStyle(.plain)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)   // all as tall as the tallest
+            Text("You can change it whenever you want with the gear on the controller.")
+                .font(.system(size: 12))
+                .foregroundStyle(Wii.muted)
+        }
+        .multilineTextAlignment(.center)
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(WiiStripes().ignoresSafeArea())
+        .environment(\.colorScheme, .light)
+        .fullScreenCover(item: $editing, onDismiss: { dismiss() }) { LayoutEditor(scope: scope, mode: $0) }
+        .onDisappear {   // closed without a pick: what it plays with stays, and the question is not asked again
+            if model.scope == scope, let key = scope.gameKey, model.profiles.isNew(key) { model.choose(nil, for: scope) }
+        }
+    }
+
+    private func pick(_ use: ProfileUse) {
+        guard use == .custom else {
+            model.choose(use, for: scope)
+            dismiss()
+            return
+        }
+        model.profiles.startOwn(from: model.profiles.use(scope.gameKey ?? ""), scope)
+        model.refreshMode(scope)
+        editing = model.mode
+    }
+
+    private func card(_ choice: ControllerChoice, recommended: Bool) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: choice.symbol).font(.system(size: 26, weight: .semibold)).foregroundStyle(Wii.blue)
+            Text(verbatim: choice.title).font(AppFont.wii(16)).foregroundStyle(Wii.textStrong).lineLimit(2).minimumScaleFactor(0.8)
+            Text(verbatim: choice.detail).font(.system(size: 12)).foregroundStyle(Wii.muted).lineLimit(3)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 20)
+        .frame(maxWidth: 230, maxHeight: .infinity)
+        .wiiChannel(selected: recommended, radius: 18)
+        .contentShape(Rectangle())
     }
 }
 
@@ -205,7 +353,6 @@ struct GameProfileView: View {
     let scope: ProfileScope
     /// Opened from the controller, during the game.
     var playing = false
-    @State private var editing: PadMode?
     @State private var asking = false
 
     private var key: String { scope.gameKey ?? "" }
@@ -218,7 +365,24 @@ struct GameProfileView: View {
         let settings = model.profiles.settings(scope)
         let builtIn = BuiltInProfile.named(key)
         let mode = model.scope == scope && playing ? model.mode : settings.mode
+        let use = model.profiles.use(key)
         Form {
+            Section {
+                ControllerChoiceRows(scope: scope, mode: mode)
+                if !playing {
+                    Button {
+                        model.startOffline(scope)
+                    } label: {
+                        WiiRowLabel("Try it without the game")
+                    }
+                }
+            } header: {
+                WiiSectionHeader("Controller for this game")
+            } footer: {
+                Text("What you change is kept in your own controller, for this game only. The other two stay as they are.").foregroundStyle(Wii.muted)
+            }
+            .listRowBackground(Color.white)
+
             Section {
                 Picker("Mode", selection: Binding(get: { mode }, set: { new in
                     if model.scope == scope { model.setMode(new) } else { model.profiles.setMode(new, scope) }
@@ -228,42 +392,32 @@ struct GameProfileView: View {
                 .pickerStyle(.segmented)
                 Toggle(isOn: Binding(get: { settings.follow }, set: { new in
                     model.profiles.set(scope, general: { $0.follow = new }, game: { $0.follow = new })
-                })) { WiiRowLabel("Follow what the game asks for") }
-                Button {
-                    editing = mode
-                } label: {
-                    WiiRowLabel("Move, resize and change the keys…")
-                }
-                if !playing {
-                    Button {
-                        model.startOffline(scope)
-                    } label: {
-                        WiiRowLabel("Try it without the game")
-                    }
-                }
+                })) { WiiRowLabel("Change by itself when the game asks") }
             } header: {
                 WiiSectionHeader("How to hold the phone")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if let tip = builtIn?.tip { Text(verbatim: tip) }
+                    if use == .game, let tip = builtIn?.tip { Text(verbatim: tip) }
                     if let players = builtIn?.players {
                         Text(players == 1 ? "One player." : "1 to \(players) players on one Mac, each with a phone or another controller.")
                     }
-                    Text("When the game asks for a pair or for one Joy-Con, NX Pad changes to it, and back.")
                 }
                 .foregroundStyle(Wii.muted)
             }
             .listRowBackground(Color.white)
 
-            ControllerSections(scope: scope)
-
-            Section {
-                Button("Back to NX Pad's profile for this game", role: .destructive) { asking = true }
-                    .disabled(!model.profiles.isCustomized(key))
-            } footer: {
-                Text("What you change here stays with this game only.").foregroundStyle(Wii.muted)
+            if use == .custom {
+                ControllerSections(scope: scope)
+                Section {
+                    Button("Delete my controller for this game", role: .destructive) { asking = true }
+                }
+                .listRowBackground(Color.white)
+            } else {
+                Section {
+                } footer: {
+                    Text("Pick Custom to change the colors, the size, the sticks and the vibration for this game too.").foregroundStyle(Wii.muted)
+                }
             }
-            .listRowBackground(Color.white)
         }
         .wiiForm()
         .navigationBarTitleDisplayMode(.inline)
@@ -272,9 +426,11 @@ struct GameProfileView: View {
                 Text(verbatim: title).font(AppFont.wii(17)).foregroundStyle(Wii.textStrong).lineLimit(1)
             }
         }
-        .fullScreenCover(item: $editing) { LayoutEditor(scope: scope, mode: $0) }
-        .confirmationDialog("Undo every change you made to this game's profile?", isPresented: $asking, titleVisibility: .visible) {
-            Button("Undo my changes", role: .destructive) { model.profiles.reset(key) }
+        .confirmationDialog("Delete your own controller for this game?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Delete it", role: .destructive) {
+                model.profiles.deleteOwn(scope)
+                model.refreshMode(scope)
+            }
         }
     }
 }

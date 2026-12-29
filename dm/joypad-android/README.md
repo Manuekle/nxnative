@@ -46,10 +46,11 @@ The app asks for the camera when you scan a QR code, and on an Android that guar
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-They need no phone and no emulator. `ParityTest` holds the Kotlin code to [vectors.json](../joypad/profiles/vectors.json), which the iPhone app's code writes: after a change to the layout, the input or the protocol, change both apps and run `../joypad/tools/vectors.sh`. `LinkTest` pairs and plays with `pad_listen.py` over the Mac's own network. `InputTest` covers the fingers, the motor's commands, the motion test and the QR code. `ScreensTest` goes through the app as a player would and leaves a picture of every screen in `app/build/screens`.
+They need no phone and no emulator. `ParityTest` holds the Kotlin code to [vectors.json](../joypad/profiles/vectors.json), which the iPhone app's code writes: after a change to the layout, the input or the protocol, change both apps and run `../joypad/tools/vectors.sh`. `LinkTest` pairs and plays with `pad_listen.py` over the Mac's own network. `InputTest` covers the fingers, the motor's commands, the motion test and the QR code. `ScreensTest` goes through the app as a player would and leaves a picture of every screen in `app/build/screens`, some in Spanish too. `WordsTest` checks that every text of the app has its Spanish.
 
 ## Files
 
 - `app/src/main/java/io/github/nxnative/pad`: the folders are the iPhone app's: `app` (the model, the phone's services), `link`, `model`, `input`, `layout`, `ui`. A file has its Swift counterpart's name where it has one.
-- `app/build.gradle.kts`: takes the version from the iPhone app's `project.yml`, and `games.json` and the fonts from its folder.
+- `app/build.gradle.kts`: takes the version from the iPhone app's `project.yml`, and `games.json`, the Spanish words (`Localizable.xcstrings`) and the fonts from its folder.
+- `model/Words.kt`: `tr("English text")` says it in the phone's language.
 - `ui/Icons.kt`: shapes from Google's Material icons (Apache License 2.0). The app's icon is the iPhone app's: Nintendo's mark, fine on your own phone, not for an app published to others.

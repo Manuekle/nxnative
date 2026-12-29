@@ -45,6 +45,7 @@ import io.github.nxnative.pad.layout.Pt
 import io.github.nxnative.pad.layout.Sz
 import io.github.nxnative.pad.link.GameInfo
 import io.github.nxnative.pad.model.InputFrame
+import io.github.nxnative.pad.model.tr
 
 /** The controller itself, full screen. */
 @Composable
@@ -52,7 +53,7 @@ fun ControllerScreen(model: AppModel, pages: Pages) {
     val settings = model.settings
     val theme = PadTheme.named(settings.theme)
     LaunchedEffect(settings) { model.applySettings() }
-    val covered = pages.stack.isNotEmpty()
+    val covered = pages.stack.isNotEmpty() || model.choosing != null
     LaunchedEffect(covered) { model.setCovered(covered) }
     BackHandler { pages.open(Page.Menu) }   // a swipe from the edge during a game must not end it
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -67,7 +68,13 @@ fun ControllerScreen(model: AppModel, pages: Pages) {
         PressedControls(model, layout, theme)   // over them: the touch screen area lies in the middle too
         AndroidView(::TouchSurfaceView, Modifier.fillMaxSize()) { view ->
             view.onFrame = model::update
-            view.onAction = { if (it == PadAction.SWITCH_GAME) model.switchToNextGame() else pages.open(Page.Menu) }
+            view.onAction = {
+                when (it) {
+                    PadAction.MENU -> pages.open(Page.Menu)
+                    PadAction.LOCK -> model.toggleLock()
+                    PadAction.SWITCH_GAME -> model.switchToNextGame()
+                }
+            }
             view.tracker.deadzone = settings.deadzone
             view.tracker.floating = settings.floatingSticks
             view.setLayout(layout)
@@ -115,7 +122,7 @@ private fun StatusView(model: AppModel, theme: PadTheme, width: Dp, modifier: Mo
     model.playersText?.let { line(it, color = if (model.info?.use == GameInfo.Use.UNUSED) (if (theme.light) Wii.red else hex(0xFF9A8C)) else theme.statusMuted, lines = 4) }
     val notice = model.notice
     if (notice != null) pill(notice, 0.12f, if (theme.light) Wii.blueText else theme.statusText, 3)
-    else if (model.sessions.size > 1) line("${model.sessions.size} games open", 10.sp, weight = FontWeight.SemiBold)
+    else if (model.sessions.size > 1) line(tr("%lld games open", model.sessions.size), 10.sp, weight = FontWeight.SemiBold)
     model.latencyMs?.let { pill("$it ms", 0.08f, if (theme.light) Wii.blueText else theme.statusMuted, 1, digits = true) }
 }
 
@@ -130,7 +137,7 @@ class TouchSurfaceView(context: Context) : View(context) {
     private val pulseOver = Runnable { publish() }
 
     init {
-        contentDescription = "Controller"
+        contentDescription = tr("Controller")
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
@@ -152,7 +159,7 @@ class TouchSurfaceView(context: Context) : View(context) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (e.actionMasked == MotionEvent.ACTION_DOWN) requestUnbufferedDispatch(e)   // moves as they come, not once a frame
-                tracker.begin(e.getPointerId(i), at(i), e.eventTime)
+                action = tracker.begin(e.getPointerId(i), at(i), e.eventTime)
             }
             MotionEvent.ACTION_MOVE -> for (k in 0 until e.pointerCount) tracker.move(e.getPointerId(k), at(k))
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->

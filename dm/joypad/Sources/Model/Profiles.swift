@@ -1,8 +1,9 @@
 import Foundation
 
-// The controller's settings, one set for each game. Three layers, the first that says something wins: what the player changed
-// for the game (kept on the phone), the game's built-in profile (dm/joypad/profiles/games.json, bundled by the iPhone and the
-// Android app alike), and the general settings. Plain Foundation: tools/vectors.swift compiles it on a Mac, and the Android
+// The controller's settings, one set for each game. The player picks one of three controllers for a game (ProfileUse): the
+// default one, the game's built-in profile (dm/joypad/profiles/games.json, bundled by the iPhone and the Android app alike), or
+// their own. Three layers, the first that says something wins: what the player changed for the game (kept on the phone), the
+// built-in profile, and the general settings. Plain Foundation: tools/vectors.swift compiles it on a Mac, and the Android
 // app's Profiles.kt is held to the same results.
 
 /// How a drawn control differs from where the layout puts it. Offsets are design units (the layout's own, times the Size
@@ -16,13 +17,22 @@ struct ControlTweak: Codable, Equatable, Sendable {
     var isDefault: Bool { self == ControlTweak() }
 }
 
+extension ControlTweak {
+    /// games.json says only what differs.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(dx: try c.decodeIfPresent(Double.self, forKey: .dx) ?? 0, dy: try c.decodeIfPresent(Double.self, forKey: .dy) ?? 0,
+                  scale: try c.decodeIfPresent(Double.self, forKey: .scale) ?? 1, hidden: try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false)
+    }
+}
+
 /// How a key differs from the Joy-Con's.
 struct ButtonTweak: Codable, Equatable, Sendable {
     /// The button the game gets instead of the key's own (a PadButton's name).
     var sends: String?
     /// A short name under the key: what it does in this game.
     var label: String?
-    /// A tap holds the key, the next one lets it go.
+    /// It locks by itself: a tap holds the key, the next one lets it go.
     var latch: Bool?
     /// Held, it presses and lets go ten times a second.
     var turbo: Bool?
@@ -138,6 +148,18 @@ struct RumbleTuning: Codable, Equatable, Sendable {
     var hits = 1.0
 }
 
+/// Which controller a game is played with.
+enum ProfileUse: String, Codable, CaseIterable, Identifiable, Sendable {
+    /// The plain one, as the general settings have it.
+    case standard = "default"
+    /// The one NX Pad comes with for the game.
+    case game
+    /// The player's own.
+    case custom
+
+    var id: String { rawValue }
+}
+
 /// A game's built-in profile, from games.json.
 struct BuiltInProfile: Codable, Identifiable, Sendable {
     var id: String
@@ -150,19 +172,38 @@ struct BuiltInProfile: Codable, Identifiable, Sendable {
     /// Mode, then button, then what it does.
     var labels: [String: [String: String]]?
     var extras: [String: [ExtraKey]]?
+    /// Mode, then control, then where it goes and how big it is.
+    var layout: [String: [String: ControlTweak]]?
+    /// Mode, then the button the lock key holds.
+    var lock: [String: String]?
 
     private struct File: Codable {
         var format: Int
+        /// Language, then a tip or a name in English, then what it is there.
+        var words: [String: [String: String]]?
         var games: [BuiltInProfile]
     }
 
-    static func load(_ data: Data) -> [BuiltInProfile] {
+    /// `language` is the phone's ("es"): the tips and the names of the keys in it, where the file has them.
+    static func load(_ data: Data, language: String = "en") -> [BuiltInProfile] {
         guard let file = try? JSONDecoder().decode(File.self, from: data), file.format == 1 else { return [] }
-        return file.games
+        guard let words = file.words?[language] else { return file.games }
+        func said(_ text: String) -> String { words[text] ?? text }
+        return file.games.map { game in
+            var g = game
+            g.tip = g.tip.map(said)
+            g.labels = g.labels?.mapValues { $0.mapValues(said) }
+            g.extras = g.extras?.mapValues { $0.map { key in
+                var k = key
+                k.label = k.label.map(said)
+                return k
+            } }
+            return g
+        }
     }
 
     static let all: [BuiltInProfile] = Bundle.main.url(forResource: "games", withExtension: "json")
-        .flatMap { try? Data(contentsOf: $0) }.map(load) ?? []
+        .flatMap { try? Data(contentsOf: $0) }.map { load($0, language: Bundle.main.preferredLocalizations.first ?? "en") } ?? []
 
     /// `key` is what the phone remembers a game by: its title ID, or its name when it advertises none.
     static func named(_ key: String, in list: [BuiltInProfile] = all) -> BuiltInProfile? {
@@ -170,9 +211,13 @@ struct BuiltInProfile: Codable, Identifiable, Sendable {
     }
 }
 
-/// What the player changed for one game; nil or empty where nothing was.
+/// What the player chose and changed for one game; nil or empty where nothing was.
 struct GameProfile: Codable, Equatable, Sendable {
     var title: String?
+    /// The controller the player picked; nil until they do (`ProfileUse.of`).
+    var use: ProfileUse?
+    /// The player's own controller starts from the default one, not from the game's built-in profile.
+    var plain: Bool?
     var mode: PadMode?
     var follow: Bool?
     var theme: String?
@@ -199,12 +244,16 @@ struct GameProfile: Codable, Equatable, Sendable {
     var sticks: [String: [String: StickRule]] = [:]
     /// Mode, then the area that steers a stick.
     var camera: [String: CameraArea] = [:]
+    /// Mode, then the button the lock key holds; empty for the one the player presses.
+    var lock: [String: String] = [:]
 
     init() {}
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         title = try c.decodeIfPresent(String.self, forKey: .title)
+        use = try c.decodeIfPresent(String.self, forKey: .use).flatMap(ProfileUse.init(rawValue:))
+        plain = try c.decodeIfPresent(Bool.self, forKey: .plain)
         mode = try c.decodeIfPresent(String.self, forKey: .mode).flatMap(PadMode.init(rawValue:))
         follow = try c.decodeIfPresent(Bool.self, forKey: .follow)
         theme = try c.decodeIfPresent(String.self, forKey: .theme)
@@ -224,13 +273,55 @@ struct GameProfile: Codable, Equatable, Sendable {
         gyro = try c.decodeIfPresent([String: GyroStick].self, forKey: .gyro) ?? [:]
         sticks = try c.decodeIfPresent([String: [String: StickRule]].self, forKey: .sticks) ?? [:]
         camera = try c.decodeIfPresent([String: CameraArea].self, forKey: .camera) ?? [:]
+        lock = try c.decodeIfPresent([String: String].self, forKey: .lock) ?? [:]
     }
 
-    /// Whether the player changed anything (the title alone is no change).
+    /// Whether the player chose or changed anything (the title alone is no change).
     var isDefault: Bool {
         var p = self
         p.title = nil
         return p == GameProfile()
+    }
+
+    /// The player's own controller alone: without which one is picked and how the phone is held, which are the game's whatever
+    /// the controller.
+    var own: GameProfile {
+        var p = self
+        p.title = nil
+        p.use = nil
+        p.plain = nil
+        p.mode = nil
+        p.follow = nil
+        return p
+    }
+
+    /// Without the keys NX Pad once brought and no longer does, which a controller changed then still has: Auto, that held Go in
+    /// Mario Kart, where the lock key is now.
+    var upToDate: GameProfile {
+        let retired = ["auto"]
+        var p = self
+        for (mode, keys) in extras where keys.contains(where: { retired.contains($0.id) }) {
+            let left = keys.filter { !retired.contains($0.id) }
+            p.extras[mode] = left.isEmpty ? nil : left
+        }
+        for (mode, tweaks) in layout where retired.contains(where: { tweaks["extra.\($0)"] != nil }) {
+            let left = tweaks.filter { !retired.map { "extra.\($0)" }.contains($0.key) }
+            p.layout[mode] = left.isEmpty ? nil : left
+        }
+        return p
+    }
+
+    /// The player has a controller of their own for the game.
+    var hasOwn: Bool { use == .custom || own != GameProfile() }
+}
+
+extension ProfileUse {
+    /// The controller a game is played with: the player's pick; without one, theirs if they changed something (before there was
+    /// a pick), else the game's own, else the default one.
+    static func of(_ player: GameProfile?, _ builtIn: BuiltInProfile?) -> ProfileUse {
+        if let use = player?.use, use != .game || builtIn != nil { return use }
+        if player?.hasOwn == true { return .custom }
+        return builtIn == nil ? .standard : .game
     }
 }
 
@@ -253,10 +344,13 @@ struct PadSettings: Equatable, Sendable {
 
     func custom(_ mode: PadMode) -> PadCustom { custom[mode] ?? PadCustom() }
 
-    static func resolve(general: PadSettings, builtIn: BuiltInProfile?, player: GameProfile?) -> PadSettings {
+    static func resolve(general: PadSettings, builtIn known: BuiltInProfile?, player chosen: GameProfile?) -> PadSettings {
+        let use = ProfileUse.of(chosen, known)
+        let builtIn = use == .standard || (use == .custom && chosen?.plain == true) ? nil : known
+        let player = use == .custom ? chosen : nil
         var s = general
-        s.mode = player?.mode ?? builtIn?.mode ?? general.mode
-        s.follow = player?.follow ?? general.follow
+        s.mode = chosen?.mode ?? builtIn?.mode ?? general.mode
+        s.follow = chosen?.follow ?? general.follow
         s.theme = player?.theme ?? general.theme
         s.scale = player?.scale ?? general.scale
         s.deadzone = player?.deadzone ?? general.deadzone
@@ -270,12 +364,13 @@ struct PadSettings: Equatable, Sendable {
         for mode in PadMode.allCases {
             let m = mode.rawValue
             var c = PadCustom()
-            c.layout = player?.layout[m] ?? [:]
+            c.layout = (builtIn?.layout?[m] ?? [:]).merging(player?.layout[m] ?? [:]) { $1 }
             c.extras = player?.extras[m] ?? builtIn?.extras?[m] ?? []
             c.touchScreen = player?.touchScreen[m] ?? false
             c.gyro = player?.gyro[m]
             c.sticks = player?.sticks[m] ?? [:]
             c.camera = player?.camera[m]
+            c.lock = (player?.lock[m] ?? builtIn?.lock?[m]).flatMap(PadButton.init(rawValue:)).flatMap { mode.has($0) ? $0 : nil }
             for (button, label) in builtIn?.labels?[m] ?? [:] { c.buttons[button] = ButtonTweak(label: label) }
             for (button, tweak) in player?.buttons[m] ?? [:] {
                 var t = c.buttons[button] ?? ButtonTweak()
@@ -305,6 +400,8 @@ struct PadCustom: Equatable, Sendable {
     /// By stick (left, right).
     var sticks: [String: StickRule] = [:]
     var camera: CameraArea?
+    /// The button the lock key holds; nil for the one the player presses.
+    var lock: PadButton?
 }
 
 extension PadMode {

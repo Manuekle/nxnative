@@ -19,6 +19,8 @@ import io.github.nxnative.pad.link.StickValue
 import io.github.nxnative.pad.link.Vibration
 import io.github.nxnative.pad.link.Wire
 import io.github.nxnative.pad.model.BuiltInProfile
+import io.github.nxnative.pad.model.ButtonTweak
+import io.github.nxnative.pad.model.ControlTweak
 import io.github.nxnative.pad.model.ExtraKey
 import io.github.nxnative.pad.model.GameProfile
 import io.github.nxnative.pad.model.GyroStick
@@ -26,6 +28,7 @@ import io.github.nxnative.pad.model.PadButton
 import io.github.nxnative.pad.model.PadKey
 import io.github.nxnative.pad.model.PadMode
 import io.github.nxnative.pad.model.PadSettings
+import io.github.nxnative.pad.model.ProfileUse
 import io.github.nxnative.pad.model.RumbleTuning
 import io.github.nxnative.pad.model.StickRule
 import io.github.nxnative.pad.model.TouchPoint
@@ -83,7 +86,7 @@ class ParityTest {
             assertEquals(what, controls.map { it.getString("id") }, layout.controls.map { it.id })
             for ((e, c) in controls zip layout.controls) {
                 near("$what ${c.id}", doubleArrayOf(e.getDouble("x"), e.getDouble("y"), e.getDouble("w"), e.getDouble("h")), doubleArrayOf(c.center.x, c.center.y, c.halfSize.w, c.halfSize.h))
-                assertEquals("$what ${c.id}", e.getBoolean("hidden"), c.hidden)
+                assertEquals("$what ${c.id}", e.getBoolean("hidden") to e.getString("caption"), c.hidden to c.caption.orEmpty())
                 val (keys, caps) = when (val k = c.kind) {
                     is Control.Kind.Key -> listOf(name(k.key)) to listOf(k.cap)
                     is Control.Kind.Keys -> k.cluster.keys.map { it.id } to k.cluster.caps
@@ -117,6 +120,30 @@ class ParityTest {
             assertEquals(v.getDouble("hits"), s.tuning.hits, 1e-9)
             assertEquals(v.getInt("players"), g.players ?: 0)
         }
+        val spanish = BuiltInProfile.load(File(System.getProperty("nxpad.vectors")!!).resolveSibling("games.json").readText(), "es")
+        for (v in vectors.getJSONArray("spanish").objects()) {
+            val g = BuiltInProfile.named(v.getString("id"), spanish)!!
+            assertEquals(v.getString("tip"), g.tip.orEmpty())
+            assertEquals(v.getJSONObject("labels").toString().toSortedSet(), JSONObject(g.labels).toString().toSortedSet())
+            for ((mode, keys) in g.extras) assertEquals(v.getJSONObject("extras").getJSONArray(mode).strings(), keys.map { it.label.orEmpty() })
+        }
+        for (v in vectors.getJSONArray("picks").objects()) {
+            var p = GameProfile(use = ProfileUse.of(v.getString("use")), plain = if (v.getBoolean("plain")) true else null, mode = PadMode.LEFT)
+            if (v.getBoolean("changed")) p = p.copy(scale = 1.1, buttons = mapOf("pair" to mapOf("a" to ButtonTweak(label = "Mine"))), lock = mapOf("pair" to "b"))
+            val g = mk8.takeIf { v.getBoolean("known") }
+            val s = PadSettings.resolve(PadSettings(), g, p)
+            val c = s.custom(PadMode.PAIR)
+            assertEquals("$v", listOf(v.getBoolean("own"), v.getString("is"), v.getString("mode"), v.getDouble("scale")), listOf(p.hasOwn, ProfileUse.of(p, g).id, s.mode.id, s.scale))
+            assertEquals("$v", listOf(v.getString("a"), v.getString("b"), v.getString("lock")), listOf(c.buttons["a"]?.label.orEmpty(), c.buttons["b"]?.label.orEmpty(), c.lock?.id.orEmpty()))
+        }
+        val auto = ExtraKey("auto", sends = "x", label = "Auto", latch = true, side = "left", x = 226.0, up = 110.0)
+        val old = GameProfile(
+            extras = mapOf("right" to listOf(auto, ExtraKey("key1", sends = "zr", side = "left", x = 100.0, up = 60.0)), "left" to listOf(auto), "pair" to emptyList()),
+            layout = mapOf("right" to mapOf("extra.auto" to ControlTweak(scale = 1.2), "key.r" to ControlTweak(scale = 1.1)), "left" to mapOf("extra.auto" to ControlTweak(scale = 1.2))),
+        ).upToDate
+        fun lists(o: JSONObject) = o.keys().asSequence().associateWith { o.getJSONArray(it).strings() }
+        assertEquals(lists(vectors.getJSONObject("upToDate").getJSONObject("extras")), old.extras.mapValues { e -> e.value.map { it.id } })
+        assertEquals(lists(vectors.getJSONObject("upToDate").getJSONObject("layout")), old.layout.mapValues { it.value.keys.sorted() })
         for (v in vectors.getJSONArray("following").objects()) {
             assertEquals(v.toString(), v.getString("mode"), PadMode.following(PadMode.of(v.getString("preferred"))!!, v.getLong("styles")).id)
         }
@@ -129,11 +156,14 @@ class ParityTest {
             val mapper = KeyMapper()
             mapper.configure(custom.copy(extras = custom.extras + ExtraKey("s", shake = true, side = "left", x = 0.0, up = 0.0)), mode)
             for (step in v.getJSONArray("steps").objects()) {
-                val out = mapper.map(step.getJSONArray("keys").strings().mapTo(mutableSetOf()) { if (it.startsWith("extra.")) PadKey.Extra(it.drop(6)) else PadKey.Button(PadButton.of(it)!!) }, step.getDouble("time"))
+                val pressed = step.getJSONArray("keys").strings()
+                if ("lock" in pressed) mapper.lock(custom.lock?.let { PadKey.Button(it) })
+                val out = mapper.map((pressed - "lock").mapTo(mutableSetOf()) { if (it.startsWith("extra.")) PadKey.Extra(it.drop(6)) else PadKey.Button(PadButton.of(it)!!) }, step.getDouble("time"))
                 assertEquals("$step", step.getJSONArray("shown").strings(), out.shown.map(::name).sorted())
                 assertEquals("$step", step.getJSONArray("buttons").strings(), out.buttons.map { it.id }.sorted())
                 assertEquals("$step", step.getJSONArray("held").strings(), out.held.map { it.id }.sorted())
                 assertEquals("$step", listOf(step.getBoolean("shake"), step.getBoolean("beats"), step.getBoolean("shifted")), listOf(out.shake, out.beats, out.shifted))
+                assertEquals("$step", step.getJSONArray("locked").strings() to step.getBoolean("arming"), out.locked.map(::name).sorted() to mapper.arming)
             }
         }
     }

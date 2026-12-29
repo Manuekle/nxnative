@@ -2,6 +2,8 @@ import SwiftUI
 
 enum PadAction: Hashable {
     case menu
+    /// Keeps a key held without the finger (KeyMapper.lock).
+    case lock
     /// To the next open game (shown while the phone is linked to more than one).
     case switchGame
 }
@@ -98,6 +100,9 @@ struct Control: Identifiable {
     let side: Side
     /// Taken off the controller by the player: only the layout editor still draws it.
     var hidden = false
+    /// The lock key's own button, if it has one, and its name in this game.
+    var holds: PadButton?
+    var caption: String?
 
     /// Half the control's width and height.
     var halfSize: CGSize {
@@ -272,7 +277,7 @@ struct PadLayout {
         }
         for extra in custom.extras {
             let x = CGFloat(extra.x) * unit
-            var text = extra.label ?? names(extra.shift == true ? "Shift" : extra.shake == true ? "Shake" : extra.sends.flatMap(PadButton.init(rawValue:))?.name, extra.also)
+            var text = extra.label ?? names(extra.shift == true ? String(localized: "Shift") : extra.shake == true ? String(localized: "Shake") : extra.sends.flatMap(PadButton.init(rawValue:))?.name, extra.also)
             if text.isEmpty { text = "?" }
             let shape = KeyShape.capsule(CGSize(width: Self.extraSize.width * unit, height: Self.extraSize.height * unit))
             controls.append(Control(id: "extra.\(extra.id)", kind: .key(.extra(extra.id), shape, KeyCap(label: .text(text), latch: extra.latch ?? false, turbo: extra.turbo ?? false, second: second(extra.second))),
@@ -284,7 +289,7 @@ struct PadLayout {
             var new = old
             let sends = tweak.sends.flatMap(PadButton.init(rawValue:)) ?? button
             if tweak.shift == true {
-                new.caption = tweak.label ?? names("Shift", tweak.also)
+                new.caption = tweak.label ?? names(String(localized: "Shift"), tweak.also)
             } else {
                 new.caption = tweak.label ?? (sends == button && tweak.also == nil ? nil : names(sends.name, tweak.also))
             }
@@ -311,7 +316,12 @@ struct PadLayout {
                 for (i, button) in cluster.keys.enumerated() { cluster.caps[i] = cap(button, cluster.caps[i]) }
                 c.kind = .cluster(cluster)
             case let .stick(side, ring, knob): c.kind = .stick(side, ring: ring * k, knob: knob * k)
-            case let .action(action, radius): c.kind = .action(action, radius: radius * k)
+            case let .action(action, radius):
+                c.kind = .action(action, radius: radius * k)
+                if action == .lock, let button = custom.lock {
+                    c.holds = button
+                    c.caption = custom.buttons[button.rawValue]?.label ?? button.name
+                }
             case .screen(let size): c.kind = .screen(CGSize(width: size.width * k, height: size.height * k))
             case let .camera(side, size): c.kind = .camera(side, CGSize(width: size.width * k, height: size.height * k))
             }
@@ -469,6 +479,7 @@ struct PadLayout {
             .makeKey(.zl, shoulder, .text("ZL"), at: L(58, 236)),
             .makeKey(.minus, small, .symbol("minus"), at: L(190, 148)),
             .makeKey(.capture, .square(30 * u), .symbol("circle.fill"), at: L(190, 196)),
+            .makeAction(.lock, radius: 21 * u, side: .left, at: L(148, 238)),
 
             .makeCluster("face", Cluster(keys: StickRule.buttons(.right, .pair), labels: [.text("X"), .text("A"), .text("B"), .text("Y")],
                                          gap: 42 * u, keyRadius: 25 * u, comboHalfAngle: 10), side: .right, at: R(78, 100)),
@@ -521,6 +532,7 @@ struct PadLayout {
                 .makeKey(.zl, shoulder, .text("ZL"), at: L(226, 116)),
                 .makeKey(.minus, small, .symbol("minus"), at: L(226, 176)),
                 .makeKey(.capture, .square(30 * u), .symbol("circle.fill"), at: R(236, 176)),
+                .makeAction(.lock, radius: 24 * u, side: .left, at: R(236, 110)),
             ]
         } else {
             controls = [
@@ -533,6 +545,7 @@ struct PadLayout {
                 .makeKey(.zr, shoulder, .text("ZR"), at: R(236, 116)),
                 .makeKey(.plus, small, .symbol("plus"), at: R(236, 176)),
                 .makeKey(.home, small, .symbol("house.fill"), at: L(226, 176)),
+                .makeAction(.lock, radius: 24 * u, side: .right, at: L(226, 110)),
             ]
         }
         controls.append(.makeAction(.menu, radius: 20, side: side, at: CGPoint(x: w / 2, y: band.bottom - 30)))

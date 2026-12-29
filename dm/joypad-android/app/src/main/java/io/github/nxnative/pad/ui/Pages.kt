@@ -58,6 +58,7 @@ import io.github.nxnative.pad.app.AppModel
 import io.github.nxnative.pad.model.PadMode
 import io.github.nxnative.pad.model.ProfileScope
 import io.github.nxnative.pad.model.Side
+import io.github.nxnative.pad.model.tr
 import kotlin.math.roundToInt
 
 /** What lies over the games screen or the controller. */
@@ -73,6 +74,7 @@ sealed interface Page {
     data class Gyro(val scope: ProfileScope.Game, val mode: PadMode) : Page
     data class Stick(val scope: ProfileScope.Game, val mode: PadMode, val side: Side) : Page
     data class Camera(val scope: ProfileScope.Game, val mode: PadMode) : Page
+    data class Lock(val scope: ProfileScope.Game, val mode: PadMode) : Page
 }
 
 /** The open pages, the newest on top, and a question over them. All in the app's one window: another one would bring the system's bars back. */
@@ -81,6 +83,8 @@ class Pages {
         val title: String
         /** Yes or no. */
         data class Ask(override val title: String, val message: String?, val button: String, val onYes: () -> Unit) : Question
+        /** One of two things to do. */
+        data class Either(override val title: String, val first: String, val onFirst: () -> Unit, val second: String, val onSecond: () -> Unit) : Question
         /** One of a few. */
         data class Pick(override val title: String, val options: List<Pair<String, String>>, val selected: String, val onPick: (String) -> Unit) : Question
         /** Any of a few. */
@@ -93,6 +97,12 @@ class Pages {
     fun open(page: Page) { stack += page }
     fun back() { stack.removeLastOrNull() }
     fun close() { stack.clear() }
+
+    /** Done: back to the layout editor from the pages it opened, else out of all of them. */
+    fun done() {
+        val editor = stack.indexOfLast { it is Page.Editor }
+        if (editor in 0 until stack.size - 1) stack.removeRange(editor + 1, stack.size) else close()
+    }
 }
 
 /** The screen without its cutout and whatever bars show. */
@@ -112,13 +122,14 @@ fun PagesView(model: AppModel, pages: Pages) {
                 when (page) {
                     is Page.Editor -> LayoutEditor(model, pages, page.scope, page.mode)
                     is Page.Menu -> PageFrame(pages, "") { MenuPage(model, pages) }
-                    is Page.Settings -> PageFrame(pages, "Settings") { SettingsPage(model, pages) }
-                    is Page.Profiles -> PageFrame(pages, "Game profiles") { ProfileListPage(model, pages) }
+                    is Page.Settings -> PageFrame(pages, tr("Settings")) { SettingsPage(model, pages) }
+                    is Page.Profiles -> PageFrame(pages, tr("Game profiles")) { ProfileListPage(model, pages) }
                     is Page.Profile -> PageFrame(pages, page.scope.title) { GameProfilePage(model, pages, page.scope, page.playing) }
-                    is Page.Motion -> PageFrame(pages, "Motion and vibration") { MotionTestPage(model, page.scope) }
+                    is Page.Motion -> PageFrame(pages, tr("Motion and vibration")) { MotionTestPage(model, page.scope) }
                     is Page.Gyro -> PageFrame(pages, "") { GyroStickPage(model, pages, page.scope, page.mode) }
                     is Page.Stick -> PageFrame(pages, "") { StickRulePage(model, pages, page.scope, page.mode, page.side) }
                     is Page.Camera -> PageFrame(pages, "") { CameraAreaPage(model, pages, page.scope, page.mode) }
+                    is Page.Lock -> PageFrame(pages, "") { LockPage(model, pages, page.scope, page.mode) }
                     is Page.Keys -> PageFrame(pages, "") { KeyOptionsPage(model, pages, page.scope, page.mode, page.target) }
                 }
             }
@@ -134,9 +145,9 @@ private fun PageFrame(pages: Pages, title: String, content: @Composable () -> Un
     Column(Modifier.fillMaxSize().safeArea().imePadding()) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             val below = pages.stack.getOrNull(pages.stack.size - 2)
-            if (below != null && below !is Page.Editor) Box(Modifier.align(Alignment.CenterStart)) { RoundButton(Icon.BACK, "Back", pages::back) }
+            if (below != null && below !is Page.Editor) Box(Modifier.align(Alignment.CenterStart)) { RoundButton(Icon.BACK, tr("Back"), pages::back) }
             if (title.isNotEmpty()) Label(title, 17.sp, Wii.textStrong, Modifier.align(Alignment.Center).padding(horizontal = 90.dp).semantics { heading() }, wii = true, lines = 1)
-            WiiButton("Done", { if (below is Page.Editor) pages.back() else pages.close() }, Modifier.align(Alignment.CenterEnd))
+            WiiButton(tr("Done"), pages::done, Modifier.align(Alignment.CenterEnd))
         }
         content()
     }
@@ -155,9 +166,13 @@ private fun QuestionView(q: Pages.Question, onClose: () -> Unit) {
                     is Pages.Question.Ask -> {
                         if (q.message != null) Label(q.message, 13.sp, Wii.muted, align = TextAlign.Center)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WiiButton("Cancel", onClose)
+                            WiiButton(tr("Cancel"), onClose)
                             WiiButton(q.button, { onClose(); q.onYes() }, kind = ButtonKind.DANGER)
                         }
+                    }
+                    is Pages.Question.Either -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WiiButton(q.first, { onClose(); q.onFirst() }, kind = ButtonKind.PRIMARY)
+                        WiiButton(q.second, { onClose(); q.onSecond() }, kind = ButtonKind.DANGER)
                     }
                     is Pages.Question.Pick -> Choices(260.dp) {
                         for ((id, name) in q.options) Choice(name, id == q.selected, Modifier.selectable(id == q.selected, role = Role.RadioButton) { onClose(); q.onPick(id) })
@@ -170,7 +185,7 @@ private fun QuestionView(q: Pages.Question, onClose: () -> Unit) {
                                 q.onChange(picked)
                             })
                         }
-                        WiiButton("Done", onClose, kind = ButtonKind.PRIMARY)
+                        WiiButton(tr("Done"), onClose, kind = ButtonKind.PRIMARY)
                     }
                 }
             }

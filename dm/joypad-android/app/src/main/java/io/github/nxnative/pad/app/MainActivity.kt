@@ -26,6 +26,7 @@ import io.github.nxnative.pad.ui.ControllerScreen
 import io.github.nxnative.pad.ui.Pages
 import io.github.nxnative.pad.ui.PagesView
 import io.github.nxnative.pad.ui.PairScreen
+import io.github.nxnative.pad.ui.ProfileChooser
 
 /** The app's one window: landscape, without the system's bars. The state is AppModel's, which outlives it. */
 class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
@@ -111,6 +112,7 @@ fun RootView(model: AppModel, onPlaying: (Boolean) -> Unit = {}, pages: Pages = 
             AppModel.Screen.CONTROLLER -> ControllerScreen(model, pages)
         }
     }
+    model.choosing?.takeIf { model.screen == AppModel.Screen.CONTROLLER }?.let { ProfileChooser(model, pages, it) }
     PagesView(model, pages)
     if (model.showPairing) PairScreen(model)
 }

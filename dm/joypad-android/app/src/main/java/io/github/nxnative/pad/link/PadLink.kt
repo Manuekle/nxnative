@@ -1,6 +1,7 @@
 package io.github.nxnative.pad.link
 
 import io.github.nxnative.pad.model.TouchPoint
+import io.github.nxnative.pad.model.tr
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -222,10 +223,10 @@ class PadLink(private val clientID: Long, private val platform: LinkPlatform) {
             DatagramSocket().apply {
                 platform.prepare(this)
                 runCatching { trafficClass = 0xB8 }   // Wi-Fi's voice queue: the lowest latency there is
-                connect(InetSocketAddress(to.host, to.port).also { if (it.isUnresolved) throw IOException("${to.host} was not found") })
+                connect(InetSocketAddress(to.host, to.port).also { if (it.isUnresolved) throw IOException(tr("%@ was not found", to.host)) })
             }
         } catch (e: Exception) {
-            if (!keepStatus) set(LinkStatus.Failed(e.message ?: "No network"))
+            if (!keepStatus) set(LinkStatus.Failed(e.message ?: tr("No network")))
             reopenLater()
             return
         }
@@ -286,7 +287,7 @@ class PadLink(private val clientID: Long, private val platform: LinkPlatform) {
                 }
                 if (!verdictDue) return   // another answer to a HELLO sent before
                 verdictDue = false
-                if (++refused >= REFUSALS) giveUp("Pair this phone with the Mac first", notPaired = true)
+                if (++refused >= REFUSALS) giveUp(tr("Pair this phone with the Mac first"), notPaired = true)
             }
             is Wire.Incoming.Welcomed -> {
                 val first = !welcomed
@@ -315,10 +316,10 @@ class PadLink(private val clientID: Long, private val platform: LinkPlatform) {
             is Wire.Incoming.Pong -> if (t - message.sentNs in 1..<5_000_000_000) post(LinkEvent.Latency(((t - message.sentNs) / 1_000_000).toInt()))
             is Wire.Incoming.Kick -> {
                 val text = when (message.reason) {
-                    Wire.KICK_FULL -> "The game has no free player"
-                    Wire.KICK_CLOSING -> "The game closed"
-                    Wire.KICK_NOT_PAIRED -> "Pair this phone with the Mac first"
-                    else -> "The game refused the controller"
+                    Wire.KICK_FULL -> tr("The game has no free player")
+                    Wire.KICK_CLOSING -> tr("The game closed")
+                    Wire.KICK_NOT_PAIRED -> tr("Pair this phone with the Mac first")
+                    else -> tr("The game refused the controller")
                 }
                 if (message.reason != Wire.KICK_CLOSING) return giveUp(text, message.reason == Wire.KICK_NOT_PAIRED)
                 // It may open again in a moment: HELLO goes on for as long as the app keeps the session, which lets go once the game
@@ -416,7 +417,7 @@ class PadLink(private val clientID: Long, private val platform: LinkPlatform) {
             closeSocket(sayBye = false)
             timer?.cancel(false)
             welcomed = false
-            if (!keepsStatus) set(LinkStatus.Failed(e.message ?: "No network"))
+            if (!keepsStatus) set(LinkStatus.Failed(e.message ?: tr("No network")))
             reopenLater()
         }
     }

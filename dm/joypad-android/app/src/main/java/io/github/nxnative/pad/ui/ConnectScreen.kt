@@ -43,6 +43,7 @@ import io.github.nxnative.pad.link.HostBrowser
 import io.github.nxnative.pad.model.BuiltInProfile
 import io.github.nxnative.pad.model.PadMode
 import io.github.nxnative.pad.model.ProfileScope
+import io.github.nxnative.pad.model.tr
 
 /**
  * The first screen, as a Wii Menu page: the games on this network and the ones played before as channels on the left, how the phone is
@@ -54,8 +55,8 @@ fun ConnectScreen(model: AppModel, pages: Pages) = Box(Modifier.fillMaxSize()) {
     Column {
         Box(Modifier.fillMaxWidth().shade(androidx.compose.ui.graphics.RectangleShape, Wii.shadow.copy(alpha = 0.08f), 8.dp, 4.dp).background(vertical(Color.White, hex(0xF2F4F6)))) {
             Row(Modifier.fillMaxWidth().safeArea().padding(horizontal = 22.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp, Alignment.End)) {
-                WiiButton("Pair a Mac", model::openPairing, icon = Icon.LINK)
-                WiiButton("Settings", { pages.open(Page.Settings) }, icon = Icon.GEAR)
+                WiiButton(tr("Pair a Mac"), model::openPairing, icon = Icon.LINK)
+                WiiButton(tr("Settings"), { pages.open(Page.Settings) }, icon = Icon.GEAR)
             }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(Wii.line))
         }
@@ -71,7 +72,7 @@ fun Busy(size: Dp = 22.dp) = CircularProgressIndicator(Modifier.size(size), Wii.
 
 @Composable
 private fun GamesPanel(model: AppModel, pages: Pages) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
-    Heading("Games")
+    Heading(tr("Games"))
     model.connectNotice?.let {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Sign(Icon.INFO, 17.dp, Wii.blueText)
@@ -89,12 +90,12 @@ private fun GamesPanel(model: AppModel, pages: Pages) = Column(Modifier.fillMaxS
             if (open.isEmpty()) Row(Modifier.fillMaxWidth().wiiChannel().padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Busy()
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Label("No game open right now", 14.sp, Wii.textStrong, wii = true)
-                    Label(problem ?: "Open one on your Mac: NX Pad joins it by itself.", 12.sp, if (problem == null) Wii.muted else Wii.red, weight = if (problem == null) FontWeight.Normal else FontWeight.Medium)
+                    Label(tr("No game open right now"), 14.sp, Wii.textStrong, wii = true)
+                    Label(problem ?: tr("Open one on your Mac: NX Pad joins it by itself."), 12.sp, if (problem == null) Wii.muted else Wii.red, weight = if (problem == null) FontWeight.Normal else FontWeight.Medium)
                 }
             }
-            for ((mac, game) in closed) ClosedGameChannel(game.title, "${holdText(model, game.id)} · open it on ${mac.name} to play", { profile(game.id, game.title) }) { model.store.removeGame(game.id, mac.id) }
-            if (closed.size > 1) Label("Clear closed games", 13.sp, Wii.blueText, Modifier.clickable(role = Role.Button) {
+            for ((mac, game) in closed) ClosedGameChannel(game.title, tr("%@ · open it on %@ to play", holdText(model, game.id), mac.name), { profile(game.id, game.title) }) { model.store.removeGame(game.id, mac.id) }
+            if (closed.size > 1) Label(tr("Clear closed games"), 13.sp, Wii.blueText, Modifier.clickable(role = Role.Button) {
                 for ((mac, game) in closed) model.store.removeGame(game.id, mac.id)
             }.padding(vertical = 4.dp), FontWeight.Medium)
         }
@@ -106,7 +107,7 @@ private fun GamesPanel(model: AppModel, pages: Pages) = Column(Modifier.fillMaxS
 private fun holdText(model: AppModel, key: String): String {
     val hold = model.profiles.settings(key).mode.title
     val players = BuiltInProfile.named(key)?.players ?: return hold
-    return if (players == 1) "$hold · 1 player" else "$hold · 1 to $players players"
+    return if (players == 1) tr("%@ · 1 player", hold) else tr("%@ · 1 to %lld players", hold, players)
 }
 
 /** Nothing open and nothing played yet: how it starts. */
@@ -114,13 +115,13 @@ private fun holdText(model: AppModel, key: String): String {
 private fun EmptyState(model: AppModel, problem: String?) = Column(Modifier.fillMaxWidth().wiiChannel().padding(14.dp), Arrangement.spacedBy(10.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Busy()
-        Label("Looking for games on this network…", 15.sp, Wii.textStrong, wii = true)
+        Label(tr("Looking for games on this network…"), 15.sp, Wii.textStrong, wii = true)
     }
     val none = model.store.macs.isEmpty()
-    Label(if (none) "Open a game on your Mac, choose Controllers > Pair Phone… and pair this phone once. Then its games show here and NX Pad joins them by itself."
-          else "Open a game on your Mac, on the same Wi-Fi: NX Pad joins it by itself.", 13.sp, Wii.muted)
+    Label(if (none) tr("Open a game on your Mac, choose Controllers > Pair Phone… and pair this phone once. Then its games show here and NX Pad joins them by itself.")
+          else tr("Open a game on your Mac, on the same Wi-Fi: NX Pad joins it by itself."), 13.sp, Wii.muted)
     if (problem != null) Label(problem, 13.sp, Wii.red, weight = FontWeight.Medium)
-    if (none) WiiButton("Pair a Mac", model::openPairing, icon = Icon.LINK, kind = ButtonKind.PRIMARY)
+    if (none) WiiButton(tr("Pair a Mac"), model::openPairing, icon = Icon.LINK, kind = ButtonKind.PRIMARY)
 }
 
 @Composable
@@ -130,10 +131,10 @@ private fun AddressEntry(model: AppModel) = Column(verticalArrangement = Arrange
     val address = model.profiles.lastAddress
     fun connect() { bad = !model.connect(address) }
     if (shown) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        WiiField(address, model.profiles::changeLastAddress, "Address (192.168.1.20 or mac.local:48620)", Modifier.weight(1f), KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), ::connect)
-        WiiButton("Connect", ::connect, kind = ButtonKind.PRIMARY, enabled = address.isNotBlank())
-    } else Label("Connect by address…", 13.sp, Wii.blueText, Modifier.clickable(role = Role.Button) { shown = true }.padding(vertical = 4.dp), FontWeight.Medium)
-    if (bad) Label("That address is not valid.", 12.sp, Wii.red, Modifier.padding(start = 16.dp), FontWeight.Medium)
+        WiiField(address, model.profiles::changeLastAddress, tr("Address (192.168.1.20 or mac.local:48620)"), Modifier.weight(1f), KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), ::connect)
+        WiiButton(tr("Connect"), ::connect, kind = ButtonKind.PRIMARY, enabled = address.isNotBlank())
+    } else Label(tr("Connect by address…"), 13.sp, Wii.blueText, Modifier.clickable(role = Role.Button) { shown = true }.padding(vertical = 4.dp), FontWeight.Medium)
+    if (bad) Label(tr("That address is not valid."), 12.sp, Wii.red, Modifier.padding(start = 16.dp), FontWeight.Medium)
 }
 
 /** A game open on this network, as a Wii channel: its name, its Mac, and whether this phone may play it yet. */
@@ -145,16 +146,16 @@ private fun HostChannel(host: HostBrowser.Host, paired: Boolean, linked: Boolean
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
             Label(host.displayTitle, 17.sp, Wii.textStrong, wii = true, lines = 1, shrink = 0.75f)
             Label(when {
-                host.macID == null -> "$mac · update this game to play with NX Pad"
-                !paired -> "$mac · pair once to play"
-                linked -> "$detail · linked"
+                host.macID == null -> tr("%@ · update this game to play with NX Pad", mac)
+                !paired -> tr("%@ · pair once to play", mac)
+                linked -> tr("%@ · linked", detail)
                 else -> "$detail · $mac"
             }, 12.sp, if (paired) Wii.muted else Wii.blueText, weight = FontWeight.Medium, lines = 2)
         }
-        RoundButton(Icon.SLIDERS, "Game profile", onProfile, plain = true)
+        RoundButton(Icon.SLIDERS, tr("Game profile"), onProfile, plain = true)
         if (paired) Sign(if (linked) Icon.WAVES else Icon.NEXT, 20.dp, Wii.blue) else {
             Sign(Icon.LINK, 17.dp, Wii.blueText)
-            Label("Pair now", 13.sp, Wii.blueText, wii = true, lines = 1)
+            Label(tr("Pair now"), 13.sp, Wii.blueText, wii = true, lines = 1)
         }
     }
 }
@@ -168,8 +169,8 @@ private fun ClosedGameChannel(title: String, detail: String, onProfile: () -> Un
         Label(detail, 12.sp, Wii.muted, lines = 2)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        RoundButton(Icon.SLIDERS, "Game profile", onProfile, plain = true)
-        Pressable(onRemove) { Box(Modifier.size(34.dp), Alignment.Center) { Sign(Icon.CLOSE, 18.dp, Wii.muted, name = "Take $title off the list") } }
+        RoundButton(Icon.SLIDERS, tr("Game profile"), onProfile, plain = true)
+        Pressable(onRemove) { Box(Modifier.size(34.dp), Alignment.Center) { Sign(Icon.CLOSE, 18.dp, Wii.muted, name = tr("Take %@ off the list", title)) } }
     }
 }
 
@@ -179,13 +180,13 @@ private fun ControllerPanel(model: AppModel) = Column(Modifier.fillMaxSize(), Ar
     val theme = PadTheme.named(general.theme)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Heading("Controller")
-            Label("For games without a profile of their own", 11.sp, Wii.muted)
+            Heading(tr("Controller"))
+            Label(tr("For games without a profile of their own"), 11.sp, Wii.muted)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (mode in PadMode.entries) ModeChannel(mode, theme, mode == general.mode, Modifier.weight(1f)) { model.profiles.setMode(mode, ProfileScope.General) }
         }
-        Heading("Colors", 15.sp)
+        Heading(tr("Colors"), 15.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (t in PadTheme.all) Pressable({ model.profiles.set(ProfileScope.General, { it.copy(theme = t.id) }, { it }) }, Modifier.semantics { contentDescription = t.name }) {
                 Box(Modifier.wiiChannel(selected = theme.id == t.id, radius = 10.dp).padding(5.dp)) { ThemeSwatch(t) }
@@ -193,7 +194,7 @@ private fun ControllerPanel(model: AppModel) = Column(Modifier.fillMaxSize(), Ar
         }
         Spacer(Modifier.height(1.dp))
     }
-    WiiButton("Try the layout offline", { model.startOffline() }, Modifier.fillMaxWidth(), Icon.TOUCH)
+    WiiButton(tr("Try the layout offline"), { model.startOffline() }, Modifier.fillMaxWidth(), Icon.TOUCH)
 }
 
 /** How the phone is held, as a small Wii channel with the shape of the controller. */

@@ -7,10 +7,12 @@ enum class Side(
 ) { LEFT("left"), RIGHT("right") }
 
 /** How the phone is held: both Joy-Cons at once, or one of them on its own, sideways. */
-enum class PadMode(val id: String, val title: String, val holdTitle: String) {
-    PAIR("pair", "Pair", "Pair"),
-    LEFT("left", "Left Joy-Con", "Left Joy-Con"),
-    RIGHT("right", "Right Joy-Con", "Right Joy-Con");
+enum class PadMode(val id: String, private val english: String) {
+    PAIR("pair", "Pair"),
+    LEFT("left", "Left Joy-Con"),
+    RIGHT("right", "Right Joy-Con");
+
+    val title get() = tr(english)
 
     /** The Joy-Cons this mode stands for, as the host's dm_joy_attach counts them: bit 0 the left one, bit 1 the right one. */
     val sides: Int get() = when (this) { PAIR -> 0b11; LEFT -> 0b01; RIGHT -> 0b10 }
@@ -47,7 +49,7 @@ enum class PadMode(val id: String, val title: String, val holdTitle: String) {
  * A Joy-Con (Switch 1) button. Each one belongs to one Joy-Con, the way the hardware reports it. [bit] is the
  * nn::hid::NpadButton bit (dm/host/dm_input.h, DM_BTN_*); Home and Capture are not NpadButtons, and have [extra] instead.
  */
-enum class PadButton(val id: String, val side: Side, val label: String, val bit: Int? = null, val extra: Int? = null) {
+enum class PadButton(val id: String, val side: Side, private val english: String, val bit: Int? = null, val extra: Int? = null) {
     A("a", Side.RIGHT, "A", 0), B("b", Side.RIGHT, "B", 1), X("x", Side.RIGHT, "X", 2), Y("y", Side.RIGHT, "Y", 3),
     LS("ls", Side.LEFT, "Left stick", 4), RS("rs", Side.RIGHT, "Right stick", 5),
     L("l", Side.LEFT, "L", 6), R("r", Side.RIGHT, "R", 7), ZL("zl", Side.LEFT, "ZL", 8), ZR("zr", Side.RIGHT, "ZR", 9),
@@ -56,6 +58,9 @@ enum class PadButton(val id: String, val side: Side, val label: String, val bit:
     LEFT_SL("leftSL", Side.LEFT, "SL (left)", 24), LEFT_SR("leftSR", Side.LEFT, "SR (left)", 25),
     RIGHT_SL("rightSL", Side.RIGHT, "SL (right)", 26), RIGHT_SR("rightSR", Side.RIGHT, "SR (right)", 27),
     HOME("home", Side.RIGHT, "Home", extra = 0), CAPTURE("capture", Side.LEFT, "Capture", extra = 1);
+
+    /** Its name, as the Joy-Con prints it. */
+    val label get() = tr(english)
 
     companion object {
         fun of(id: String?): PadButton? = entries.firstOrNull { it.id == id }
@@ -86,6 +91,10 @@ data class InputFrame(
     val touches: List<TouchPoint> = emptyList(),
     /** A shift key is held: the keys that have a second function do that now. */
     val shifted: Boolean = false,
+    /** The keys that stay held with no finger on them. */
+    val locked: Set<PadKey> = emptySet(),
+    /** The lock key was tapped: the next key pressed is locked. */
+    val arming: Boolean = false,
 ) {
     operator fun get(side: Side) = if (side == Side.LEFT) leftStick else rightStick
     fun with(side: Side, stick: Vec2) = if (side == Side.LEFT) copy(leftStick = stick) else copy(rightStick = stick)

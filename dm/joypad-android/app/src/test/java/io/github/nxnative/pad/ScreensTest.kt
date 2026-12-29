@@ -36,14 +36,17 @@ import io.github.nxnative.pad.model.CameraArea
 import io.github.nxnative.pad.model.GyroStick
 import io.github.nxnative.pad.model.InputFrame
 import io.github.nxnative.pad.model.PadButton
+import io.github.nxnative.pad.model.PadCustom
 import io.github.nxnative.pad.model.PadKey
 import io.github.nxnative.pad.model.PadMode
 import io.github.nxnative.pad.model.PairStore
 import io.github.nxnative.pad.model.ProfileScope
 import io.github.nxnative.pad.model.ProfileStore
+import io.github.nxnative.pad.model.ProfileUse
 import io.github.nxnative.pad.model.Side
 import io.github.nxnative.pad.model.StickRule
 import io.github.nxnative.pad.model.Vec3
+import io.github.nxnative.pad.model.Words
 import io.github.nxnative.pad.ui.KeyTarget
 import io.github.nxnative.pad.ui.MotionTestContent
 import io.github.nxnative.pad.ui.Page
@@ -113,6 +116,16 @@ class ScreensTest {
         assertEquals(AppModel.Screen.CONTROLLER, model.screen)
         assertEquals(PadMode.RIGHT, model.mode)
         assertEquals(mk8, model.scope)
+        // The first time, the player picks the controller for it
+        assertEquals(mk8, model.choosing)
+        picture("chooser")
+        compose.onNodeWithText("Default").performClick()
+        compose.waitForIdle()
+        assertNull(model.choosing)
+        assertEquals(ProfileUse.STANDARD, model.profiles.use(mk8.key))
+        assertEquals(PadMode.PAIR, model.mode)
+        compose.runOnUiThread { model.pick(ProfileUse.GAME, mk8) }
+        assertEquals(PadMode.RIGHT, model.mode)
         picture("controller-connecting")
         compose.runOnUiThread { model.leave() }
         // Another Mac's asks to pair
@@ -143,23 +156,23 @@ class ScreensTest {
         }
         compose.waitForIdle()
         compose.runOnUiThread { pages.open(Page.Editor(game, PadMode.PAIR)) }
-        compose.onNodeWithContentDescription("Add").performClick()
+        compose.onNodeWithText("Add and more").performClick()
         picture("editor-add")
         compose.onNodeWithText("A camera area").performClick()
-        compose.onNodeWithContentDescription("What it does").performClick()
+        compose.onNodeWithText("What it does").performClick()
         compose.onNodeWithText("Flip up and down").performClick()
         picture("camera-area")
         assertEquals(CameraArea(flipY = true), custom().camera)
         compose.runOnUiThread { pages.back() }
         picture("editor-camera")
-        compose.onNodeWithContentDescription("Add").performClick()
-        compose.onNodeWithText("A shift key").performClick()
+        compose.onNodeWithText("Add and more").performClick()
+        compose.onNodeWithText("A shift button").performClick()
         picture("key-options-shift")
         val fn = custom().extras.single()
         assertEquals(true, fn.shift)
-        compose.onNodeWithText("Turbo: ten presses a second").assertDoesNotExist()
+        compose.onNodeWithText("Presses").assertDoesNotExist()
         compose.runOnUiThread { pages.back(); pages.open(Page.Keys(game, PadMode.PAIR, KeyTarget.Buttons(listOf(PadButton.R)))) }
-        compose.onNodeWithText("While Shift is held").performClick()
+        compose.onNodeWithText("While Shift is held").performScrollTo().performClick()
         compose.onNodeWithText("Capture").performScrollTo().performClick()
         assertEquals(ButtonTweak(second = "capture"), custom().buttons["r"])
         compose.runOnUiThread { pages.back(); pages.open(Page.Stick(game, PadMode.PAIR, Side.LEFT)) }
@@ -183,7 +196,7 @@ class ScreensTest {
         assertEquals(InputFrame(), model.frame)
         assertEquals(model.profiles.games, ProfileStore(app).games)
         compose.runOnUiThread { model.profiles.resetLayout(game, PadMode.PAIR) }
-        assertFalse(model.profiles.isCustomized("test"))
+        assertFalse(model.profiles.settings(game).custom(PadMode.PAIR) != PadCustom())
         compose.runOnUiThread { model.leave() }
     }
 
@@ -206,19 +219,37 @@ class ScreensTest {
         }
     }
 
-    @Test fun autoKeyHoldsThroughTheSurface() {
+    @Test fun lockKeyHoldsThroughTheSurface() {
         show()
         compose.runOnUiThread { model.startOffline(mk8) }
         compose.waitForIdle()
-        val auto = surface().tracker.layout.controls.first { it.id.startsWith("extra.") }
-        touch(MotionEvent.ACTION_DOWN, auto.center)
-        assertEquals(setOf<PadKey>(PadKey.Extra(auto.id.removePrefix("extra."))), model.frame.keys)
-        touch(MotionEvent.ACTION_UP, auto.center)
-        assertTrue("a tap leaves it held", model.frame.keys.isNotEmpty())
-        picture("controller-auto-held")
-        touch(MotionEvent.ACTION_DOWN, auto.center)
-        touch(MotionEvent.ACTION_UP, auto.center)
+        fun control(id: String) = surface().tracker.layout.controls.first { it.id == id }.center
+        fun tap(at: Pt) {
+            touch(MotionEvent.ACTION_DOWN, at)
+            touch(MotionEvent.ACTION_UP, at)
+        }
+        val go = PadKey.Button(PadButton.X)
+        tap(control("action.lock"))
+        assertEquals("one tap keeps Go held", setOf<PadKey>(go), model.frame.keys)
+        assertEquals(setOf<PadKey>(go), model.frame.locked)
+        picture("controller-locked")
+        tap(control("key.rightSR"))
+        assertEquals("another key does not let it go", setOf<PadKey>(go), model.frame.keys)
+        tap(control("action.lock"))
         assertTrue(model.frame.keys.isEmpty())
+        // The default controller locks whichever key is pressed next
+        compose.runOnUiThread { model.pick(ProfileUse.STANDARD, mk8) }
+        assertEquals(PadMode.PAIR, model.mode)
+        tap(control("action.lock"))
+        assertTrue(model.frame.arming)
+        picture("controller-arming")
+        tap(control("key.zr"))
+        assertEquals(setOf<PadKey>(PadKey.Button(PadButton.ZR)), model.frame.locked)
+        picture("controller-locked-zr")
+        tap(control("key.zr"))
+        assertTrue(model.frame.locked.isEmpty())
+        compose.runOnUiThread { model.pick(ProfileUse.GAME, mk8) }
+        compose.waitForIdle()   // its layout is on the surface
         val menu = surface().tracker.layout.controls.first { it.id == "action.menu" }.center
         touch(MotionEvent.ACTION_DOWN, menu)
         touch(MotionEvent.ACTION_UP, menu)
@@ -240,7 +271,12 @@ class ScreensTest {
         compose.waitForIdle()
         fun control(id: String) = surface().tracker.layout.controls.first { it.id == id }
         val before = control("key.r")
-        compose.runOnUiThread { pages.open(Page.Editor(mk8, PadMode.RIGHT)) }
+        // From the menu: the player's own controller starts from the game's
+        compose.runOnUiThread { pages.open(Page.Menu) }
+        compose.onNodeWithText("Change the buttons…").performClick()
+        compose.waitForIdle()
+        assertEquals(ProfileUse.CUSTOM, model.profiles.use(mk8.key))
+        assertEquals(listOf(Page.Menu, Page.Editor(mk8, PadMode.RIGHT)), pages.stack.toList())
         compose.waitForIdle()
         val density = compose.activity.resources.displayMetrics.density
         fun px(p: Pt) = androidx.compose.ui.geometry.Offset((p.x * density).toFloat(), (p.y * density).toFloat())
@@ -258,16 +294,17 @@ class ScreensTest {
         assertTrue("$tweak", tweak.dx < -40 && tweak.dy > 20)
 
         // A key added, made a shake, and named
-        compose.onNodeWithContentDescription("Add").performClick()
-        compose.onNodeWithText("A key").performClick()
+        compose.onNodeWithText("Add and more").performClick()
+        compose.onNodeWithText("Another button").performClick()
         compose.onNodeWithText("Presses").performClick()
         picture("pick")
         compose.onNodeWithText("Shake the controller").performClick()
         compose.onNodeWithText("Name").performTextInput("Trick jump now")
         picture("key-options")
         compose.onNodeWithText("Done").performClick()
-        compose.onAllNodesWithText("Done")[0].performClick()
-        assertTrue(pages.stack.isEmpty())
+        compose.runOnUiThread { pages.open(Page.Keys(mk8, PadMode.RIGHT, KeyTarget.Buttons(listOf(PadButton.Y, PadButton.X, PadButton.A, PadButton.B)))) }
+        picture("key-list")
+        compose.runOnUiThread { pages.close() }
         val extra = model.profiles.settings(mk8).custom(PadMode.RIGHT).extras.last()
         assertEquals(true, extra.shake)
         assertNull(extra.sends)
@@ -286,11 +323,20 @@ class ScreensTest {
         assertEquals(tweak, again.settings(mk8).custom(PadMode.RIGHT).layout["key.r"])
         assertTrue(again.settings("0100FD8022DAA000").custom(PadMode.RIGHT).layout.isEmpty())
         compose.runOnUiThread { pages.open(Page.Profile(mk8)) }
-        compose.onNodeWithText("Back to NX Pad's profile for this game").performScrollTo().performClick()
-        picture("question")
-        compose.onNodeWithText("Undo my changes").performClick()
-        assertFalse(model.profiles.isCustomized(mk8.key))
+        picture("profile-custom")
+        // The game's own again, and the player's kept beside it
+        compose.runOnUiThread { model.pick(ProfileUse.GAME, mk8) }
         assertEquals(before, surfaceAfter { control("key.r") })
+        assertTrue(model.profiles.hasOwn(mk8.key))
+        compose.onNodeWithText("Change the buttons…").performScrollTo().performClick()
+        picture("question")
+        compose.onNodeWithText("Change mine").performClick()
+        assertEquals(tweak, model.profiles.settings(mk8).custom(PadMode.RIGHT).layout["key.r"])
+        compose.runOnUiThread { pages.back() }
+        compose.onNodeWithText("Delete my controller for this game").performScrollTo().performClick()
+        compose.onNodeWithText("Delete it").performClick()
+        assertFalse(model.profiles.hasOwn(mk8.key))
+        assertEquals(ProfileUse.GAME, model.profiles.use(mk8.key))
     }
 
     @Test fun touchScreenTurboAndAStickThePhoneMoves() {
@@ -303,11 +349,12 @@ class ScreensTest {
         }
         compose.waitForIdle()
         compose.runOnUiThread { pages.open(Page.Editor(game, PadMode.PAIR)) }
-        compose.onNodeWithContentDescription("Add").performClick()
+        compose.onNodeWithText("Add and more").performClick()
         compose.onNodeWithText("The Switch's touch screen").performClick()
         assertTrue(custom().touchScreen)
         picture("editor-touch-screen")
-        compose.onNodeWithContentDescription("Move a stick with the phone").performClick()
+        compose.onNodeWithText("Add and more").performClick()
+        compose.onNodeWithText("Move a stick by tilting the phone").performScrollTo().performClick()
         compose.onNodeWithText("Move a stick with the phone").performClick()
         compose.onNodeWithText("Aim").performClick()
         compose.onNodeWithText("When").performClick()
@@ -315,8 +362,9 @@ class ScreensTest {
         picture("motion-stick")
         assertEquals(GyroStick(GyroStick.Style.AIM, hold = "zl"), custom().gyro)
         compose.runOnUiThread { pages.back(); pages.open(Page.Keys(game, PadMode.PAIR, KeyTarget.Buttons(listOf(PadButton.R)))) }
-        compose.onNodeWithText("Turbo: ten presses a second").performClick()
-        compose.onNodeWithText("Presses with it").performClick()
+        compose.onNodeWithText("It works").performClick()
+        compose.onNodeWithText("Turbo").performClick()
+        compose.onNodeWithText("Presses with it").performScrollTo().performClick()
         picture("pick-some")
         for (name in listOf("L", "ZR")) compose.onNode(hasText(name) and hasAnyAncestor(hasScrollAction())).performScrollTo().performClick()   // the controller below has them too
         picture("pick-some")
@@ -333,9 +381,10 @@ class ScreensTest {
         assertTrue(model.frame.touches.isEmpty())
         assertEquals(model.profiles.games, ProfileStore(app).games)
         compose.runOnUiThread { pages.open(Page.Editor(game, PadMode.PAIR)) }
-        compose.onNodeWithContentDescription("Put everything back").performClick()
+        compose.onNodeWithText("Add and more").performClick()
+        compose.onNodeWithText("Put everything back").performScrollTo().performClick()
         compose.onNodeWithText("Put them back").performClick()
-        assertFalse(model.profiles.isCustomized("test"))
+        assertFalse(model.profiles.settings(game).custom(PadMode.PAIR) != PadCustom())
         compose.runOnUiThread { model.leave() }
     }
 
@@ -350,6 +399,39 @@ class ScreensTest {
             MotionTestContent(model, mk8, MotionSource.Reading(Vec3(0.42f, -0.75f, -0.5f), Vec3(0.9f, -1.6f, 0.3f), 900), MotionProbe.Seen(right = true, twist = true, rate = 100)) {}
         }
         picture("motion")
+    }
+
+    @Test fun spanish() {
+        val catalog = app.assets.open("Localizable.xcstrings").use { it.readBytes().toString(Charsets.UTF_8) }
+        val games = app.assets.open("games.json").use { it.readBytes().toString(Charsets.UTF_8) }
+        val english = BuiltInProfile.all
+        Words.load(catalog, "es")
+        BuiltInProfile.all = BuiltInProfile.load(games, "es")
+        try {
+            show()
+            picture("es-connect")
+            compose.runOnUiThread { model.startOffline(mk8) }
+            picture("es-controller")
+            compose.runOnUiThread { pages.open(Page.Menu) }
+            picture("es-menu")
+            compose.runOnUiThread { pages.close(); pages.open(Page.Editor(mk8, PadMode.RIGHT)) }
+            compose.waitForIdle()
+            val density = compose.activity.resources.displayMetrics.density
+            val lock = surface().tracker.layout.controls.first { it.id == "action.lock" }.center
+            compose.onRoot().performTouchInput {
+                down(androidx.compose.ui.geometry.Offset((lock.x * density).toFloat(), (lock.y * density).toFloat()))
+                up()
+            }
+            picture("es-editor")
+            compose.runOnUiThread { pages.open(Page.Keys(mk8, PadMode.RIGHT, KeyTarget.Buttons(listOf(PadButton.X)))) }
+            picture("es-key")
+            compose.runOnUiThread { pages.close(); pages.open(Page.Profile(mk8)) }
+            picture("es-profile")
+            compose.runOnUiThread { model.leave() }
+        } finally {
+            Words.load(catalog, "en")
+            BuiltInProfile.all = english
+        }
     }
 
     @Test fun pairingsAreKept() {

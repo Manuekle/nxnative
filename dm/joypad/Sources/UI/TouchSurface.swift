@@ -62,6 +62,8 @@ final class TouchSurfaceView: UIView {
         case screen(slot: UInt8, area: CGRect)
         case camera(Side, origin: CGPoint, CameraArea)
         case action(PadAction, inside: Bool)
+        /// It did its work as it landed.
+        case spent
     }
 
     private static let tapMaxDuration: TimeInterval = 0.25
@@ -136,6 +138,9 @@ final class TouchSurfaceView: UIView {
             owners[id] = .stick(StickGrab(side: side, origin: origin, ring: ring, began: t.timestamp, travel: 0, held: held, kept: kept, landed: p))
             stickOwner[side] = id
             sticks[side] = vector(p, origin: origin, ring: ring)
+        case .action(.lock, _):   // at once, with the keys the other fingers hold
+            owners[id] = .spent
+            onAction?(.lock)
         case let .action(action, _):
             owners[id] = .action(action, inside: true)
         case .key, .cluster:
@@ -183,6 +188,8 @@ final class TouchSurfaceView: UIView {
         case let .action(action, _):
             let inside = layout.control(for: action).map { $0.score(p) <= $0.slop } ?? false
             owners[id] = .action(action, inside: inside)
+        case .spent:
+            break
         }
     }
 
@@ -208,7 +215,7 @@ final class TouchSurfaceView: UIView {
         case let .camera(side, _, _):
             sticks[side] = .zero
             if stickOwner[side] == id { stickOwner[side] = nil }
-        case .keys:
+        case .keys, .spent:
             break
         }
     }
@@ -255,7 +262,7 @@ final class TouchSurfaceView: UIView {
             switch owner {
             case .keys(let held): keys.formUnion(held)
             case .stick(let grab): if grab.held { keys.insert(.button(grab.side == .left ? .ls : .rs)) }
-            case .action, .screen, .camera: break
+            case .action, .screen, .camera, .spent: break
             }
         }
         keys.formUnion(pulses.keys.map { .button($0) })

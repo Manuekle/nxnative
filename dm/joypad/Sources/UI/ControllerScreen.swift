@@ -7,6 +7,7 @@ struct ControllerScreen: View {
     @State private var showMenu = false
 
     var body: some View {
+        @Bindable var model = model
         let settings = model.settings
         let theme = PadTheme.named(settings.theme)
         GeometryReader { geo in
@@ -24,7 +25,11 @@ struct ControllerScreen: View {
                              options: TouchOptions(deadzone: CGFloat(settings.deadzone), floating: settings.floatingSticks, pressHaptics: settings.pressHaptics),
                              onFrame: { model.update($0) },
                              onAction: { action in
-                                 if action == .switchGame { model.switchToNextGame() } else { showMenu = true }
+                                 switch action {
+                                 case .menu: showMenu = true
+                                 case .lock: model.toggleLock()
+                                 case .switchGame: model.switchToNextGame()
+                                 }
                              })
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -34,12 +39,18 @@ struct ControllerScreen: View {
         .sheet(isPresented: $showMenu) {
             MenuSheet()
         }
+        .sheet(item: $model.choosing) { scope in
+            ProfileChooser(scope: scope)
+        }
         .onChange(of: settings) { _, _ in
             model.applySettings()
         }
         .onAppear { model.setCovered(false) }
         .onChange(of: showMenu) { _, open in
             model.setCovered(open)
+        }
+        .onChange(of: model.choosing) { _, scope in
+            model.setCovered(scope != nil)
         }
         // A profile tried without its game, from this menu: the controller it is about shows
         .onChange(of: model.offlineGame) { _, _ in showMenu = false }

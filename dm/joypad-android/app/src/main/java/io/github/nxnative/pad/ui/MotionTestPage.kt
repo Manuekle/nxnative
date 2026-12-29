@@ -39,6 +39,7 @@ import io.github.nxnative.pad.app.AppModel
 import io.github.nxnative.pad.input.MotionProbe
 import io.github.nxnative.pad.input.MotionSource
 import io.github.nxnative.pad.model.ProfileScope
+import io.github.nxnative.pad.model.tr
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -48,7 +49,7 @@ import kotlin.math.min
 /** The motion test: what the phone's sensors read, as the game gets it, four movements to try, and the vibration. It needs no game. */
 @Composable
 fun MotionTestPage(model: AppModel, scope: ProfileScope) {
-    if (!model.motion.isAvailable) return Box(Modifier.fillMaxSize(), Alignment.Center) { Label("This phone has no motion sensors.", 15.sp, Wii.muted, wii = true) }
+    if (!model.motion.isAvailable) return Box(Modifier.fillMaxSize(), Alignment.Center) { Label(tr("This phone has no motion sensors."), 15.sp, Wii.muted, wii = true) }
     var probe by remember { mutableStateOf(MotionProbe()) }
     var reading by remember { mutableStateOf(MotionSource.Reading()) }
     var seen by remember { mutableStateOf(MotionProbe.Seen()) }
@@ -74,7 +75,7 @@ fun MotionTestContent(model: AppModel, scope: ProfileScope, reading: MotionSourc
             Column(Modifier.width(210.dp).wiiChannel().padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                 TiltView(steer, MotionProbe.pitch(reading.acc))
                 Label("%+.0f°".format(Locale.ROOT, steer), 20.sp, Wii.textStrong, wii = true, digits = true)
-                Label("Steering", 12.sp, Wii.muted)
+                Label(tr("Steering"), 12.sp, Wii.muted)
             }
             Column(Modifier.weight(1f).wiiChannel().padding(12.dp), Arrangement.spacedBy(7.dp)) {
                 val degrees = 180 / PI
@@ -84,24 +85,24 @@ fun MotionTestContent(model: AppModel, scope: ProfileScope, reading: MotionSourc
                 AxisBar("Accel X", reading.acc.x.toDouble(), 3.0, "G")
                 AxisBar("Accel Y", reading.acc.y.toDouble(), 3.0, "G")
                 AxisBar("Accel Z", reading.acc.z.toDouble(), 3.0, "G")
-                Label("${seen.rate} samples a second" + if (model.motion.hasGyro) "" else " · this phone has no gyroscope: tilt and shake only", 12.sp, Wii.muted, digits = true)
+                Label(tr("%lld samples a second", seen.rate) + if (model.motion.hasGyro) "" else " · " + tr("this phone has no gyroscope: tilt and shake only"), 12.sp, Wii.muted, digits = true)
             }
         }
         Column(Modifier.fillMaxWidth().wiiChannel().padding(12.dp), Arrangement.spacedBy(8.dp)) {
-            Heading("Try each movement", 15.sp)
+            Heading(tr("Try each movement"), 15.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                MoveCheck("Tilt left", seen.left)
-                MoveCheck("Tilt right", seen.right)
-                MoveCheck("Twist", seen.twist)
-                MoveCheck("Shake", seen.shake)
+                MoveCheck(tr("Tilt left"), seen.left)
+                MoveCheck(tr("Tilt right"), seen.right)
+                MoveCheck(tr("Twist"), seen.twist)
+                MoveCheck(tr("Shake"), seen.shake)
                 Spacer(Modifier.weight(1f))
-                WiiButton("Again", onAgain)
+                WiiButton(tr("Again"), onAgain)
             }
-            if (!model.profiles.settings(scope).motion) Label("\"Send the phone's gyro\" is off: the game does not get any of this.", 12.sp, Wii.red, weight = FontWeight.Medium)
+            if (!model.profiles.settings(scope).motion) Label(tr("\"Send the phone's gyro\" is off: the game does not get any of this."), 12.sp, Wii.red, weight = FontWeight.Medium)
         }
         Column(Modifier.fillMaxWidth().wiiChannel().padding(12.dp), Arrangement.spacedBy(8.dp)) {
-            Heading("Feel the vibration", 15.sp)
-            if (model.canRumble) RumbleSamples(model, scope) else Label("This phone cannot vibrate for games.", 12.sp, Wii.muted)
+            Heading(tr("Feel the vibration"), 15.sp)
+            if (model.canRumble) RumbleSamples(model, scope) else Label(tr("This phone cannot vibrate for games."), 12.sp, Wii.muted)
         }
     }
 

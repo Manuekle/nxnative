@@ -56,7 +56,7 @@ android {
     }
 }
 
-/** games.json is one file for both apps, and so is Resources/Fonts (git ignores it: dm/joypad/README.md). */
+/** games.json and the string catalog are one file for both apps, and so is Resources/Fonts (git ignores it: dm/joypad/README.md). */
 abstract class SharedAssets : DefaultTask() {
     @get:InputFiles abstract val files: ConfigurableFileCollection
     @get:OutputDirectory abstract val out: DirectoryProperty
@@ -70,7 +70,7 @@ abstract class SharedAssets : DefaultTask() {
 }
 
 val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
-    files.from(joypad.resolve("profiles/games.json"), fileTree(joypad.resolve("Resources/Fonts")) { include("*.otf", "*.ttf") })
+    files.from(joypad.resolve("profiles/games.json"), joypad.resolve("Resources/Localizable.xcstrings"), fileTree(joypad.resolve("Resources/Fonts")) { include("*.otf", "*.ttf") })
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(sharedAssets, SharedAssets::out) }
 

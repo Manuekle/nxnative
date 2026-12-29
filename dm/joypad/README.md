@@ -73,37 +73,46 @@ The code is used once, and changes after five wrong tries and every 10 minutes; 
 - Fingers slide from key to key (rolling over the direction buttons, A to B), and a finger between two keys of the diamond presses both.
 - A stick tilts from its centre when the thumb lands on the ring, and from where the thumb lands when it lands on the knob (or always, with **Floating sticks**). A short tap clicks it (L3 / R3); tap it, then touch it again and hold, to keep it clicked.
 - Home held for two seconds opens the game's quit prompt.
-- The gear opens the menu: status, the open games, how the phone is held, settings, back to the games.
-- Settings: paired Macs, the game profiles, and for the games without a choice of their own the colours (**Wii**, the default, or a pair of real Joy-Con colours), size, stick dead zone, floating sticks, a tap on every press, the vibration, and whether the phone's motion is sent.
+- The lock button (a padlock) keeps a button pressed without the finger, for one held all the time such as the one that accelerates. In Mario Kart 8 Deluxe's profile it holds Go: one tap locks it, another lets it go. Elsewhere it locks the button you say: hold a button and tap the lock, or tap the lock and then the button. A locked button shows a padlock; a tap on it lets it go too, and so does leaving the app. What it holds can be picked for each game in the layout editor.
+- The gear opens the menu: the controller for this game, status, the open games, how the phone is held, settings, back to the games.
+- Settings: paired Macs, the game profiles, and for the default controller the colours (**Wii**, the default, or a pair of real Joy-Con colours), size, stick dead zone, floating sticks, a tap on every press, the vibration, and whether the phone's motion is sent.
+- The app speaks the phone's language when it has it: English and Spanish, English for the rest.
 - The look is the Wii Menu's: pearl stripes, white channels, glossy pill buttons, sky blue for what is selected.
 
 ## Game profiles
 
-Each game has its own controller, kept on the phone under the game's title ID. What counts for each setting is, in this order: what you changed for that game, what NX Pad brings for it ([profiles/games.json](profiles/games.json)), your general settings. A game NX Pad does not know starts with the general ones and gets a profile of its own the first time the phone sees it open; changing one game never changes another.
+The first time the phone joins a game it asks which controller to play it with, and the menu (**Controller for this game**) changes it at any time:
 
-Open a profile with the sliders button on the game's row (also while the game is closed), in the menu (**This game's profile**), or in Settings > **Game profiles**. It holds:
+- **The game's own** (it has the game's name, such as Mario Kart 8 Deluxe): the profile NX Pad brings for it ([profiles/games.json](profiles/games.json)), with a word on each button of what it does. Only for the games in the table below.
+- **Default**: the plain controller, as Settings has it.
+- **Custom**: yours, for this game only. It starts as a copy of the one you were playing with, and the layout editor opens on it. **Change the buttons…** does the same from any of the three; the other two stay as they are, and you can go back to them without losing yours.
 
-- **How to hold the phone**: a pair, or one Joy-Con held sideways. With **Follow what the game asks for** on, NX Pad changes to the controller the game takes at that moment, and back: Nintendo Switch Sports takes a pair in its menus and one Joy-Con in most sports. A line on the controller says so.
-- **Move, resize and change the keys…**: drag a control, make it smaller or bigger (50 to 200 %), hide it. A key can press another button, carry a word of what it does in the game, or stay held after a tap until the next one, press ten times a second while it is held (**Turbo**, a bolt on the key), or press more buttons at once (**Presses with it**). **Add** puts one more key where there is room: a button, or **Shake the controller**. Each way to hold the phone has its own layout.
-- **A shift key**, in the editor's **Add** (or **Shift for the other keys** in any key's options): while it is held, every other key does what its **While Shift is held** says: the same as ever, another button, or nothing. The keys show it while it is held. With **A tap holds it, the next lets go** it switches between two sets of keys.
+Each is kept on the phone under the game's title ID; changing one game never changes another. What counts for each setting of a custom controller is, in this order: what you changed, what the controller it started from says, your general settings.
+
+Open a profile with the sliders button on the game's row (also while the game is closed), in the menu (**More for this game**), or in Settings > **Game profiles**. It holds:
+
+- **How to hold the phone**: a pair, or one Joy-Con held sideways. With **Change by itself when the game asks** on, NX Pad changes to the controller the game takes at that moment, and back: Nintendo Switch Sports takes a pair in its menus and one Joy-Con in most sports. A line on the controller says so.
+- **Change the buttons…** opens the layout editor: drag a control, make it smaller or bigger (60 to 180 %), hide it. **What it does** changes a button: what it **Presses**, its name in the game, and how it works: only while you press it, locked with a tap until the next one, ten presses a second while it is held (**Turbo**, a bolt on the key), or both. Under **More** it can press more buttons at once (**Presses with it**). **Add and more** puts one more button where there is room, which may also **Shake the controller**. Each way to hold the phone has its own layout.
+- **A shift button**, in the editor's **Add and more** (or **Make it a shift button** in any button's options): while it is held, every other button does what its **While Shift is held** says: the same as ever, another button, or nothing. The buttons show it while it is held. With **Locks with a tap** it switches between two sets of buttons.
 - **What a stick does** (a stick's own options in the editor): go only side to side or only up and down, one direction at a time, or stay tilted when the thumb lifts until a tap lets it go. A direction can hold a button instead of moving the game's stick, from as far out as you say (**Make it A B X Y** or **the direction buttons** sets all four), and full tilt can hold one more button, to run for example.
-- **A camera area**, in the editor's **Add**: a finger that lands anywhere on it and slides steers the stick (the right one in a pair, or the left one if you say so) for as long as it is down. With its own sensitivity, and either direction flipped.
-- **The Switch's touch screen**, in the editor's **Add**: an area of the phone that is the console's screen in small, for games that take touches. A finger on it touches the game at the same spot, up to ten at once; a key lying over it keeps its own touches. The game's app must be built with a host that takes them; NX Pad says so when it does not.
-- **Move a stick with the phone** (the turning phone in the editor), for a game that reads no motion: **Steering wheel** turns the phone's tilt into the stick's left and right, **Aim** moves the stick while the phone turns. Always, or only while a button you choose is held; with its own sensitivity, and either direction flipped. The thumb still works, and the two add up. In a game that reads motion too, turn off **Send the phone's gyro** in its profile.
+- **A camera area**, in the editor's **Add and more**: a finger that lands anywhere on it and slides steers the stick (the right one in a pair, or the left one if you say so) for as long as it is down. With its own sensitivity, and either direction flipped.
+- **The Switch's touch screen**, in the editor's **Add and more**: an area of the phone that is the console's screen in small, for games that take touches. A finger on it touches the game at the same spot, up to ten at once; a key lying over it keeps its own touches. The game's app must be built with a host that takes them; NX Pad says so when it does not.
+- **Move a stick by tilting the phone**, in the editor's **Add and more**, for a game that reads no motion: **Steering wheel** turns the phone's tilt into the stick's left and right, **Aim** moves the stick while the phone turns. Always, or only while a button you choose is held; with its own sensitivity, and either direction flipped. The thumb still works, and the two add up. In a game that reads motion too, turn off **Send the phone's gyro** in its profile.
 - Colours, size, sticks, vibration and motion, as in the settings.
-- **Try it without the game** shows the controller with this profile; **Back to NX Pad's profile for this game** undoes your changes.
+- **Try it without the game** shows the controller with this profile; **Delete my controller for this game** goes back to the game's own, or to the default one.
 
 The games NX Pad brings a profile for:
 
 | Game | Players on one Mac | Held as | What it adds |
 |---|---|---|---|
-| Mario Kart 8 Deluxe | 1 to 4 | Right Joy-Con | Go, Brake, Item, Drift and Look back on the keys; **Auto** keeps Go held; the engine's buzz turned down so bumps stand out |
+| Mario Kart 8 Deluxe | 1 to 4 | Right Joy-Con | Go, Brake, Item, Drift and Look back on the keys; the lock button holds Go; the engine's buzz turned down so bumps stand out |
 | Mario Strikers: Battle League | 1 to 8 | Pair | Shoot, Pass, Tackle, Item, Dash, Lob and Switch on the keys; a **Dodge** key that shakes |
 | Nintendo Switch Sports | 1 to 4 | Pair, one Joy-Con where the sport asks for it | The full vibration, as the swings live on it |
+| Super Mario Party Jamboree | 1 to 4 | Pair | OK and Back on the keys |
 | Super Mario Galaxy 2 | 1, or 2 with Co-Star | Pair | Jump, Spin, Crouch, Star Bits and Camera on the keys; a **Spin** key that shakes |
 | Super Smash Bros. Ultimate | 1 to 8 | Pair | Attack, Special, Jump, Grab and Shield on the keys, as the game sets them by default |
 
-One more game is one more entry in `games.json`: its title ID, name, players, `mode`, `tip`, `rumble` (`steady`, `hits`), `labels` and `extras` (keys) for each mode. Both apps read the same file. Run `tools/vectors.sh` after a change to it.
+One more game is one more entry in `games.json`: its title ID, name, players, `mode`, `tip`, `rumble` (`steady`, `hits`), and for each mode `labels`, `extras` (keys), `layout` (where a control goes) and `lock` (the button the lock button holds). Its words are English; `words` has them in the other languages. Both apps read the same file. Run `tools/vectors.sh` after a change to it.
 
 ## Several players
 
@@ -131,7 +140,8 @@ The phone stays linked to every open game of its paired Macs and keeps its playe
 | **No pairing window is open** | The code went to games whose window is closed | Open **Controllers > Pair Phone…** in the game first |
 | **This Mac does not know this phone (any more)** | The Mac forgot the phone (**Forget**, or `paired.tsv` deleted) | Pair again |
 | **This game has no place for another player now** | More controllers are linked than the game takes, or the mode takes fewer | Pick a mode for more players, or let another controller go; the phone plays when a place comes free |
-| The controller changes by itself between a pair and one Joy-Con | The game asked for the other one | Turn **Follow what the game asks for** off in the game's profile |
+| The controller changes by itself between a pair and one Joy-Con | The game asked for the other one | Turn **Change by itself when the game asks** off in the game's profile |
+| Mario Kart drives by itself | The game's own Smart Steering and Auto-Accelerate are on | Turn both off in the game, where you pick the kart (**+**) |
 | The controller lags | A busy or distant Wi-Fi network | The menu shows the latency; a 5 GHz network close to both helps |
 
 On the Mac, the game's log names what happened with each phone in its `[nxpad]` lines; `DM_NXPAD_LOG=1` adds each phone's packets once a second.
@@ -215,13 +225,14 @@ The phone sends HELLO every 500 ms until WELCOME comes; the host answers a HELLO
 
 ## Files
 
-- `project.yml`: the xcodegen project. `Support/Signing.xcconfig`: signing defaults (`Signing.local.xcconfig`, yours, overrides them). The app is in English only.
+- `project.yml`: the xcodegen project. `Support/Signing.xcconfig`: signing defaults (`Signing.local.xcconfig`, yours, overrides them).
+- `Resources/Localizable.xcstrings`: the app's words in Spanish, by their English text, for both apps; `Resources/InfoPlist.xcstrings`: the permission questions. A new text in either app needs its Spanish there (the Android app's `WordsTest` checks).
 - `Sources/App`: the app and its model (`AppModel.swift`: the open games' sessions, joining, switching, pairing).
 - `Sources/Link`: the protocol and its HMACs (`Wire.swift`), the UDP session (`PadLink.swift`), a pairing (`PairAttempt.swift`) and the Bonjour browser (`HostBrowser.swift`).
 - `Sources/Model`: the controller's buttons and modes (`Pad.swift`), the games' profiles (`Profiles.swift`, `ProfileStore.swift`), the paired Macs and their games (`PairStore.swift`, keys in the Keychain), the settings' keys.
-- `Sources/Input`: the phone's motion (`MotionSource.swift`, `MotionFrame.swift`), its vibration (`RumbleMixer.swift` decides, `RumblePlayer.swift` plays) the stick it moves (`GyroMath`, there too) and the keys that press other buttons, stay held, beat, shake or shift the others, with what a stick does besides tilting (`KeyMapper.swift`).
+- `Sources/Input`: the phone's motion (`MotionSource.swift`, `MotionFrame.swift`), its vibration (`RumbleMixer.swift` decides, `RumblePlayer.swift` plays) the stick it moves (`GyroMath`, there too) and the keys that press other buttons, are locked, beat, shake or shift the others, with what a stick does besides tilting (`KeyMapper.swift`).
 - `Sources/Layout`: where each control goes, for drawing and for touches alike.
-- `Sources/UI`: the games screen (`ConnectView.swift`), the controller (`ControllerScreen.swift`, `PadViews.swift`, `TouchSurface.swift`), the pairing sheet and QR scanner (`PairView.swift`), the menu and settings (`SettingsForm.swift`), the profiles (`ProfileViews.swift`), the layout editor (`LayoutEditor.swift`), the motion test (`MotionTestView.swift`) and the Wii Menu style (`WiiStyle.swift`, `PadTheme.swift`).
+- `Sources/UI`: the games screen (`ConnectView.swift`), the controller (`ControllerScreen.swift`, `PadViews.swift`, `TouchSurface.swift`), the pairing sheet and QR scanner (`PairView.swift`), the menu and settings (`SettingsForm.swift`), the choice of controller and the profiles (`ProfileViews.swift`), the layout editor (`LayoutEditor.swift`), the motion test (`MotionTestView.swift`) and the Wii Menu style (`WiiStyle.swift`, `PadTheme.swift`).
 - `Resources/AppIcon.icon`: the icon, an Icon Composer file (Xcode 26 and later): the Wii U mark full bleed, its U (`Assets/Glyph.svg`, a glass layer) on the mark's blue. Nintendo's mark: fine on your own phone, not for an app published to others.
 - `profiles/games.json`: the profiles NX Pad brings, for both apps. `profiles/vectors.json`: layouts, profiles, keys, sticks, vibration, motion and packets as this app's code computes them; the Android app's tests check against it. `tools/vectors.sh` writes it (`--check` tells whether it is up to date): run it after a change to the layout, the input or the protocol, and change the Kotlin code with it.
 - `tools/pad_listen.py`: the stand-in receiver, pairing included.

@@ -62,6 +62,7 @@ import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import io.github.nxnative.pad.app.AppModel
 import io.github.nxnative.pad.app.PairState
+import io.github.nxnative.pad.model.tr
 import java.util.concurrent.Executors
 
 /**
@@ -88,20 +89,20 @@ fun PairScreen(model: AppModel) {
         Column(Modifier.fillMaxSize().safeArea().padding(horizontal = 20.dp).padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
             val working = model.pairState == PairState.Working
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                WiiButton("Close", model::closePairing)
-                Label(model.pairingFor?.let { "Pair with $it" } ?: "Pair a Mac", 17.sp, Wii.textStrong, Modifier.weight(1f), wii = true, lines = 1, align = TextAlign.Center)
-                if (camera) WiiButton("Scan the QR code", {
+                WiiButton(tr("Close"), model::closePairing)
+                Label(model.pairingFor?.let { tr("Pair with %@", it) } ?: tr("Pair a Mac"), 17.sp, Wii.textStrong, Modifier.weight(1f), wii = true, lines = 1, align = TextAlign.Center)
+                if (camera) WiiButton(tr("Scan the QR code"), {
                     if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scanning = true else ask.launch(Manifest.permission.CAMERA)
                 }, icon = Icon.QR, kind = ButtonKind.PRIMARY, enabled = !working)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 WiiPanel(Modifier.weight(1f), radius = 20.dp, padding = 14.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StepRow(1, "On the Mac, open a game built with nxnative.")
-                        StepRow(2, "In its menu bar: Controllers > Pair Phone… (⌘⇧N).")
-                        StepRow(3, if (camera) "Scan its QR code, or type its six numbers." else "Type the six numbers it shows.")
-                        Label("Once for each Mac: then NX Pad joins its games by itself.", 12.sp, Wii.muted)
-                        if (refused) Label("NX Pad may not use the camera. Type the numbers, or allow it in Settings.", 12.sp, Wii.red, weight = FontWeight.Medium)
+                        StepRow(1, tr("On the Mac, open a game built with nxnative."))
+                        StepRow(2, tr("In its menu bar: Controllers > Pair Phone… (⌘⇧N)."))
+                        StepRow(3, if (camera) tr("Scan its QR code, or type its six numbers.") else tr("Type the six numbers it shows."))
+                        Label(tr("Once for each Mac: then NX Pad joins its games by itself."), 12.sp, Wii.muted)
+                        if (refused) Label(tr("NX Pad may not use the camera. Type the numbers, or allow it in Settings."), 12.sp, Wii.red, weight = FontWeight.Medium)
                     }
                 }
                 WiiPanel(Modifier.width(348.dp), radius = 20.dp, padding = 14.dp) { CodeEntry(model, working) }
@@ -145,16 +146,16 @@ private fun CodeEntry(model: AppModel, working: Boolean) = Column(Modifier.fillM
     )
     Box(Modifier.fillMaxWidth().heightIn(min = 34.dp)) {
         when (state) {
-            PairState.Idle -> Label("The Mac shows a new code every 10 minutes.", 12.sp, Wii.muted, Modifier.align(Alignment.TopCenter))
+            PairState.Idle -> Label(tr("The Mac shows a new code every 10 minutes."), 12.sp, Wii.muted, Modifier.align(Alignment.TopCenter))
             PairState.Working -> Row(Modifier.align(Alignment.TopCenter), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Busy(20.dp)
-                Label("Pairing…", 14.sp, Wii.textStrong, wii = true)
+                Label(tr("Pairing…"), 14.sp, Wii.textStrong, wii = true)
             }
             is PairState.Done -> Row(Modifier.align(Alignment.TopCenter), Arrangement.spacedBy(8.dp)) {
                 Sign(Icon.CHECK, 22.dp, Wii.green)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Label("Paired with ${state.mac}", 14.sp, Wii.textStrong, wii = true)
-                    if (state.game.isNotEmpty()) Label("Joining ${state.game}…", 12.sp, Wii.muted)
+                    Label(tr("Paired with %@", state.mac), 14.sp, Wii.textStrong, wii = true)
+                    if (state.game.isNotEmpty()) Label(tr("Joining %@…", state.game), 12.sp, Wii.muted)
                 }
             }
             is PairState.Failed -> Label(state.message, 12.sp, Wii.red, weight = FontWeight.Medium)
@@ -215,8 +216,8 @@ private fun ScannerView(onCancel: () -> Unit, onFound: (Uri) -> Unit) = Box(Modi
     }
     AndroidView({ preview }, Modifier.fillMaxSize())
     Row(Modifier.fillMaxWidth().safeArea().padding(20.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Label("Point at the QR code on the Mac's screen", 15.sp, Color.White, Modifier.background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(horizontal = 14.dp, vertical = 8.dp), wii = true)
-        WiiButton("Cancel", onCancel)
+        Label(tr("Point at the QR code on the Mac's screen"), 15.sp, Color.White, Modifier.background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(horizontal = 14.dp, vertical = 8.dp), wii = true)
+        WiiButton(tr("Cancel"), onCancel)
     }
 }
 

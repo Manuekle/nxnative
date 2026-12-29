@@ -18,7 +18,7 @@ func name(_ key: PadKey) -> String {
 }
 
 func describe(_ c: Control) -> Json {
-    var out: Json = ["id": c.id, "x": r(c.center.x), "y": r(c.center.y), "w": r(c.halfSize.width), "h": r(c.halfSize.height), "hidden": c.hidden]
+    var out: Json = ["id": c.id, "x": r(c.center.x), "y": r(c.center.y), "w": r(c.halfSize.width), "h": r(c.halfSize.height), "hidden": c.hidden, "caption": c.caption ?? ""]
     func cap(_ k: KeyCap) -> Json { ["caption": k.caption ?? "", "latch": k.latch, "turbo": k.turbo, "second": k.second ?? ""] }
     switch c.kind {
     case .key(let key, _, let face):
@@ -57,6 +57,8 @@ player.extras["right"]![0].second = "b"
 player.sticks = ["pair": ["left": StickRule(up: "a", full: "b", reach: 0.6, keep: true), "right": StickRule(axis: .x)], "right": ["right": StickRule(left: "zr", four: true)]]
 player.camera = ["pair": CameraArea(sensitivity: 1.6, flipY: true), "right": CameraArea()]
 player.layout["pair"]!["camera"] = ControlTweak(dx: 70, dy: 6, scale: 0.8)
+player.lock = ["right": "a", "left": ""]
+player.use = .custom
 player.scale = 1.15
 player.deadzone = 0.2
 player.steady = 0.3
@@ -96,31 +98,72 @@ out["resolved"] = builtIn.map { g -> Json in
     let s = PadSettings.resolve(general: PadSettings(), builtIn: g, player: nil)
     return ["id": g.id, "mode": s.mode.rawValue, "steady": s.tuning.steady, "hits": s.tuning.hits, "players": g.players ?? 0]
 }
+// Their tips and labels in the phone's language
+out["spanish"] = BuiltInProfile.load(try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])), language: "es").map { g -> Json in
+    ["id": g.id, "tip": g.tip ?? "", "labels": g.labels ?? [:], "extras": (g.extras ?? [:]).mapValues { $0.map { $0.label ?? "" } }]
+}
+// Which controller a game is played with
+var picks: [Json] = []
+for use in [nil, .standard, .game, .custom] as [ProfileUse?] {
+    for plain in [false, true] {
+        for known in [true, false] {
+            for changed in [false, true] {
+                var p = GameProfile()
+                p.use = use
+                p.plain = plain ? true : nil
+                p.mode = .left
+                if changed {
+                    p.scale = 1.1
+                    p.buttons["pair"] = ["a": ButtonTweak(label: "Mine")]
+                    p.lock["pair"] = "b"
+                }
+                let g = known ? BuiltInProfile.named("0100152000022000", in: builtIn) : nil
+                let s = PadSettings.resolve(general: PadSettings(), builtIn: g, player: p), c = s.custom(.pair)
+                picks.append(["use": use?.rawValue ?? "", "plain": plain, "known": known, "changed": changed, "own": p.hasOwn, "is": ProfileUse.of(p, g).rawValue,
+                              "mode": s.mode.rawValue, "scale": s.scale, "a": c.buttons["a"]?.label ?? "", "b": c.buttons["b"]?.label ?? "", "lock": c.lock?.rawValue ?? ""])
+            }
+        }
+    }
+}
+out["picks"] = picks
+// A controller changed when Mario Kart's profile still had its Auto key
+var old = GameProfile()
+let auto = ExtraKey(id: "auto", sends: "x", label: "Auto", latch: true, side: "left", x: 226, up: 110)
+old.extras = ["right": [auto, ExtraKey(id: "key1", sends: "zr", side: "left", x: 100, up: 60)], "left": [auto], "pair": []]
+old.layout = ["right": ["extra.auto": ControlTweak(scale: 1.2), "key.r": ControlTweak(scale: 1.1)], "left": ["extra.auto": ControlTweak(scale: 1.2)]]
+out["upToDate"] = ["extras": old.upToDate.extras.mapValues { $0.map(\.id) }, "layout": old.upToDate.layout.mapValues { $0.keys.sorted() }] as Json
 out["following"] = [UInt32(0), 0x1f, 0x7, 0x3, 0x6, 0x1a, 0x3f, 0x8, 0x10, 0x20, 0x2].flatMap { styles in
     PadMode.allCases.map { ["styles": Int(styles), "preferred": $0.rawValue, "mode": PadMode.following($0, styles: styles).rawValue] as Json }
 }
 
 // Key mapping: a script of pressed sets on Mario Kart's sideways Joy-Con and on the player's pair
-// (0.03 s from one step to the next: the turbo keys beat meanwhile)
-func script(_ mode: PadMode, _ mine: GameProfile?, _ steps: [[String]]) -> Json {
+// (`gap` seconds from one step to the next: the turbo keys beat meanwhile). "lock" among the keys: the lock key was tapped just before
+func script(_ mode: PadMode, _ mine: GameProfile?, gap: Double = 0.03, _ steps: [[String]]) -> Json {
     let s = PadSettings.resolve(general: PadSettings(), builtIn: BuiltInProfile.named("0100152000022000", in: builtIn), player: mine)
     var custom = s.custom(mode)
     custom.extras.append(ExtraKey(id: "s", shake: true, side: "left", x: 0, up: 0))
     var m = KeyMapper()
     m.configure(custom, mode: mode)
     return ["mode": mode.rawValue, "mine": mine != nil, "steps": steps.enumerated().map { i, keys -> Json in
-        let time = 100 + 0.03 * Double(i)
-        let o = m.map(Set(keys.map { $0.hasPrefix("extra.") ? PadKey.extra(String($0.dropFirst(6))) : .button(PadButton(rawValue: $0)!) }), time: time)
+        let time = 100 + gap * Double(i)
+        if keys.contains("lock") { m.lock(custom.lock.map { .button($0) }) }
+        let o = m.map(Set(keys.filter { $0 != "lock" }.map { $0.hasPrefix("extra.") ? PadKey.extra(String($0.dropFirst(6))) : .button(PadButton(rawValue: $0)!) }), time: time)
         return ["keys": keys, "time": time, "shown": o.shown.map(name).sorted(), "buttons": o.buttons.map(\.rawValue).sorted(),
-                "held": o.held.map(\.rawValue).sorted(), "beats": o.beats, "shake": o.shake, "shifted": o.shifted]
+                "held": o.held.map(\.rawValue).sorted(), "beats": o.beats, "shake": o.shake, "shifted": o.shifted,
+                "locked": o.locked.map(name).sorted(), "arming": m.arming]
     }]
 }
-out["mapping"] = [script(.right, nil, [["x"], [], ["extra.auto"], ["extra.auto", "rightSR"], ["rightSR"], [], ["extra.auto"], ["extra.auto", "x"], [], ["extra.s"], []]),
+out["mapping"] = [script(.right, nil, [["x"], [], ["lock"], ["rightSR"], ["rightSR", "a"], [], ["x"], ["x"], ["x"], [], ["extra.s"], ["lock"], ["lock"], []]),
+                  script(.left, nil, [["down"], ["down", "lock"], [], ["lock", "leftSR"], []]),
+                  script(.pair, player, [["lock"], ["y"], [], ["lock"], ["a", "l"], ["a", "l", "lock"], [], ["a"], [], [], ["lock"], ["lock"], ["lock"], ["a"]]),
+                  script(.right, player, [["lock"], [], ["a"], [], ["a"], []]),
+                  script(.pair, player, gap: 0.21, [["zr"], [], ["zr"], [], ["zr"], ["lock"], [], ["zr"], [], ["lock"], ["zr"], [], ["zr"], [], ["zr"], []]),
+                  script(.pair, player, [["zr"], [], ["zr"], [], [], [], [], ["zr"], []]),
                   script(.pair, player, [["a"], ["a", "b"], ["zr"], [], ["l", "zr"], ["l"], []]),
                   script(.pair, player, [["x"], ["x"], ["x", "b"], ["x"], ["x", "y"], ["x"], [], ["x"], ["x"]]),
                   script(.right, player, [["extra.auto"], [], [], [], ["extra.both"], [], ["extra.auto"], [], ["extra.both"]]),
                   script(.pair, player, [["b"], ["b", "minus"], ["minus"], ["minus", "y"], ["minus", "y", "a"], ["y"], []]),
-                  script(.left, player, [["zl"], [], ["l"], ["l", "zl"], ["l"], []]),
+                  script(.left, player, gap: 0.21, [["zl"], [], ["l"], ["l", "zl"], ["l"], []]),
                   script(.right, player, [["extra.fn"], ["extra.fn", "extra.auto"], ["extra.auto"], [], ["extra.s", "extra.fn"], []])]
 
 // What a stick does besides tilting: every way and how far, y up

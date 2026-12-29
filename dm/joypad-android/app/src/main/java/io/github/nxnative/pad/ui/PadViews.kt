@@ -101,19 +101,21 @@ fun PadControls(layout: PadLayout, theme: PadTheme, frame: InputFrame) {
 
 @Composable
 fun ControlView(control: Control, theme: PadTheme, frame: InputFrame, modifier: Modifier = Modifier) = when (val kind = control.kind) {
-    is Control.Kind.Key -> KeyView(kind.shape, kind.cap, kind.key in frame.keys, theme, modifier, frame.shifted)
+    is Control.Kind.Key -> KeyView(kind.shape, kind.cap, kind.key in frame.keys, theme, modifier, frame.shifted, kind.key in frame.locked)
     is Control.Kind.Keys -> Box(modifier) {
         val c = kind.cluster
         c.keys.forEachIndexed { i, key ->
             val o = Cluster.OFFSETS[i]
-            KeyView(KeyShape.Circle(c.keyRadius), c.caps[i], PadKey.Button(key) in frame.keys, theme, Modifier.at(Pt(c.reach + o.x * c.gap, c.reach + o.y * c.gap), Sz(c.keyRadius, c.keyRadius)), frame.shifted)
+            KeyView(KeyShape.Circle(c.keyRadius), c.caps[i], PadKey.Button(key) in frame.keys, theme, Modifier.at(Pt(c.reach + o.x * c.gap, c.reach + o.y * c.gap), Sz(c.keyRadius, c.keyRadius)), frame.shifted, PadKey.Button(key) in frame.locked)
         }
     }
     is Control.Kind.Stick -> {
         val left = kind.side == Side.LEFT
         StickView(kind.ring, kind.knob, frame[kind.side], PadKey.Button(if (left) PadButton.LS else PadButton.RS) in frame.keys, theme.accent(kind.side), theme, modifier)
     }
-    is Control.Kind.Action -> MenuKey(kind.radius, theme, if (kind.action == PadAction.MENU) Icon.GEAR else Icon.SWITCH, modifier)
+    is Control.Kind.Action -> if (kind.action == PadAction.LOCK) LockKey(
+        kind.radius, control.caption, control.holds?.let { PadKey.Button(it) in frame.locked } ?: frame.locked.isNotEmpty(), frame.arming, theme, modifier,
+    ) else MenuKey(kind.radius, theme, if (kind.action == PadAction.MENU) Icon.GEAR else Icon.SWITCH, modifier)
     is Control.Kind.Screen -> TouchScreenView(frame.touches, theme, modifier)
     is Control.Kind.Camera -> CameraAreaView(kind.size, frame[kind.side], theme, modifier)
 }
@@ -147,9 +149,9 @@ private fun TouchScreenView(touches: List<TouchPoint>, theme: PadTheme, modifier
     for (t in touches) drawCircle(ink.copy(alpha = 0.85f), 9.dp.toPx(), Offset(t.x / 65536f * size.width, t.y / 65536f * size.height))
 }
 
-/** The label, and under it what the key does in this game; a dot marks a key a tap leaves held, a bolt a turbo one. */
+/** The label, and under it what the key does in this game; a lock on the rim marks a key that is locked, an open one inside a key a tap locks, a bolt a turbo one. */
 @Composable
-fun KeyView(shape: KeyShape, cap: KeyCap, pressed: Boolean, theme: PadTheme, modifier: Modifier = Modifier, shifted: Boolean = false) {
+fun KeyView(shape: KeyShape, cap: KeyCap, pressed: Boolean, theme: PadTheme, modifier: Modifier = Modifier, shifted: Boolean = false, locked: Boolean = false) {
     val caption = if (shifted) cap.second ?: cap.caption else cap.caption   // what it does now
     val size = shape.size
     val short = minOf(size.w, size.h)
@@ -174,10 +176,14 @@ fun KeyView(shape: KeyShape, cap: KeyCap, pressed: Boolean, theme: PadTheme, mod
             round(SolidColor(if (pressed) theme.keyPressedEdge else theme.keyEdge), r, stroke = line)
         }
         val mark = if (pressed) theme.labelPressed else theme.led
-        if (cap.latch || cap.turbo) Row(Modifier.align(Alignment.TopCenter).padding(top = (short * 0.09).dp).height(5.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-            if (cap.latch) Box(Modifier.size(5.dp).background(mark, CircleShape))
-            if (cap.turbo) Sign(Icon.BOLT, 8.dp, mark, Modifier.requiredSize(8.dp))
+        if (cap.latch && !locked || cap.turbo) Row(Modifier.align(Alignment.TopCenter).padding(top = (short * 0.09).dp).height(5.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+            if (cap.latch && !locked) Sign(Icon.UNLOCKED, 9.dp, mark, Modifier.requiredSize(9.dp))
+            if (cap.turbo) Sign(Icon.BOLT, 9.dp, mark, Modifier.requiredSize(9.dp))
         }
+        if (locked) Box(
+            Modifier.align(Alignment.TopCenter).offset(y = (-7).dp).size(18.dp).background(theme.keyPressedEdge, CircleShape).border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+            Alignment.Center,
+        ) { Sign(Icon.LOCK, 12.dp, theme.labelPressed) }
         // A circle is narrower where the caption is
         Column(Modifier.width((size.w * if (shape is KeyShape.Circle) 0.72 else 0.86).dp), Arrangement.Center, Alignment.CenterHorizontally) {
             KeyFace(cap.label, short * (if (caption == null) 0.42 else 0.36), color)
@@ -265,6 +271,24 @@ private fun MenuKey(radius: Double, theme: PadTheme, icon: Icon, modifier: Modif
     modifier.shade(CircleShape, (if (theme.light) Wii.shadow else Color.Black).copy(alpha = 0.2f), 3.dp, 2.dp)
         .background(theme.key, CircleShape).border(if (theme.light) 2.dp else 1.dp, theme.keyEdge, CircleShape), Alignment.Center,
 ) { Sign(icon, (radius * 1.15).dp, if (theme.light) Wii.textStrong else theme.label.copy(alpha = 0.85f)) }
+
+/** The lock key: lit while a key is locked, ringed while it waits for the key to lock. Its caption says what it holds. */
+@Composable
+private fun LockKey(radius: Double, caption: String?, locked: Boolean, arming: Boolean, theme: PadTheme, modifier: Modifier) {
+    val color = if (locked) theme.labelPressed else theme.label
+    Box(
+        modifier.then(if (arming) Modifier.dropShadow(CircleShape, Shadow(0.dp, theme.led, spread = 4.dp)) else Modifier)
+            .shade(CircleShape, (if (theme.light) Wii.shadow else Color.Black).copy(alpha = 0.2f), 3.dp, 2.dp)
+            .background(if (locked) theme.keyPressed else theme.key, CircleShape)
+            .border(if (theme.light) 2.dp else 1.dp, if (locked) theme.keyPressedEdge else theme.keyEdge, CircleShape),
+        Alignment.Center,
+    ) {
+        Column(Modifier.width((radius * 1.6).dp), Arrangement.Center, Alignment.CenterHorizontally) {
+            Sign(if (locked) Icon.LOCK else Icon.UNLOCKED, (radius * if (caption == null) 1.1 else 0.85).dp, color)
+            caption?.let { KeyText(it, maxOf(7.5, radius * 0.4), color) }
+        }
+    }
+}
 
 /** The four player lights, lit as the game sets them (bit 0 is the first light). */
 @Composable

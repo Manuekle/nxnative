@@ -47,7 +47,7 @@ struct SettingsForm: View {
             } header: {
                 WiiSectionHeader("Games")
             } footer: {
-                Text("How to hold the phone, the keys, the colors and the vibration, for each game on its own. What follows is for the games without a choice of their own.")
+                Text("Each game has its controller: NX Pad's for it, the default one or your own. What follows is the default one.")
                     .foregroundStyle(Wii.muted)
             }
             .listRowBackground(Color.white)
@@ -108,11 +108,21 @@ struct ThemeSwatch: View {
 struct MenuSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var editing: PadMode?
 
     var body: some View {
         NavigationStack {
             Form {
+                if model.scope != .general {
+                    Section {
+                        ControllerChoiceRows(scope: model.scope, mode: model.mode)
+                    } header: {
+                        WiiSectionHeader("Controller for this game")
+                    } footer: {
+                        if let tip = model.builtIn?.tip, model.scope.gameKey.map(model.profiles.use) == .game { Text(verbatim: tip).foregroundStyle(Wii.muted) }
+                    }
+                    .listRowBackground(Color.white)
+                }
+
                 Section {
                     LabeledContent {
                         Text(model.statusText).foregroundStyle(Wii.blueText)
@@ -184,15 +194,10 @@ struct MenuSheet: View {
                     }
                     .pickerStyle(.segmented)
                     if model.scope != .general {
-                        Button {
-                            editing = model.mode   // stays, even when the game asks for other controllers meanwhile
-                        } label: {
-                            WiiRowLabel("Move, resize and change the keys…")
-                        }
                         NavigationLink {
                             GameProfileView(scope: model.scope, playing: true)
                         } label: {
-                            WiiRowLabel("This game's profile")
+                            WiiRowLabel("More for this game")
                         }
                     }
                     NavigationLink {
@@ -206,9 +211,7 @@ struct MenuSheet: View {
                         WiiRowLabel("Settings")
                     }
                 } header: {
-                    WiiSectionHeader("Controller")
-                } footer: {
-                    if let tip = model.builtIn?.tip { Text(verbatim: tip).foregroundStyle(Wii.muted) }
+                    WiiSectionHeader("How to hold the phone")
                 }
                 .listRowBackground(Color.white)
 
@@ -233,9 +236,6 @@ struct MenuSheet: View {
             }
             .wiiForm()
             .navigationBarTitleDisplayMode(.inline)
-            .fullScreenCover(item: $editing) {
-                LayoutEditor(scope: model.scope, mode: $0)
-            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

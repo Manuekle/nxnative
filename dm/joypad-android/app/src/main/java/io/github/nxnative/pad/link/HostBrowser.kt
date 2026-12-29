@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.nxnative.pad.model.tr
 import java.net.Inet4Address
 import java.net.InetAddress
 
@@ -59,7 +60,7 @@ class HostBrowser(context: Context, private val allowed: () -> Boolean) {
     fun start() {
         if (search != null || nsd == null) return
         if (!allowed()) {
-            problem = "Allow Local Network access for NX Pad in Settings to find games."
+            problem = tr("Allow Local Network access for NX Pad in Settings to find games.")
             return
         }
         problem = null
@@ -101,7 +102,7 @@ class HostBrowser(context: Context, private val allowed: () -> Boolean) {
         override fun onStopDiscoveryFailed(type: String, error: Int) = Unit
 
         override fun onStartDiscoveryFailed(type: String, error: Int) = here {
-            problem = "This phone cannot look for games now (error $error)."
+            problem = tr("This phone cannot look for games now (error %lld).", error)
             search = null
             main.postDelayed({ this@HostBrowser.start() }, 2000)   // Wi-Fi back, access granted just now
         }

@@ -12,18 +12,20 @@ import kotlin.math.floor
 import kotlin.math.hypot
 
 /**
- * From the keys the fingers hold to what the game gets: a key may send another button or several, stay held after a tap, beat (turbo),
- * shake, or give the others a second function while it is held (shift). The iPhone app's KeyMapper.swift.
+ * From the keys the fingers hold to what the game gets: a key may send another button or several, stay held after a tap or with the lock
+ * key, beat (turbo), shake, or give the others a second function while it is held (shift). The iPhone app's KeyMapper.swift.
  */
 class KeyMapper {
     data class Output(
-        /** The keys to draw pressed: the held ones and the ones a tap left held. */
+        /** The keys to draw pressed: the held ones and the locked ones. */
         val shown: Set<PadKey> = emptySet(),
+        /** The keys that stay held with no finger on them. */
+        val locked: Set<PadKey> = emptySet(),
         val buttons: Set<PadButton> = emptySet(),
         /** The buttons as held, whatever the turbo's beat lets go of now. */
         val held: Set<PadButton> = emptySet(),
         val shake: Boolean = false,
-        /** A turbo key is down: what it presses changes with the time, so map again soon. */
+        /** What is pressed changes with the time alone (a turbo key is down, a locked key was just unlocked), so map again soon. */
         val beats: Boolean = false,
         /** A shift key is down. */
         val shifted: Boolean = false,
@@ -38,7 +40,16 @@ class KeyMapper {
 
     private var rules: Map<PadKey, Rule> = emptyMap()
     private var held: Set<PadKey> = emptySet()
+    /** Locked by their own taps (`latch`), and when each last changed. */
     private val latched = mutableSetOf<PadKey>()
+    private val tapped = mutableMapOf<PadKey, Double>()
+    /** Locked with the lock key. */
+    private val locked = mutableSetOf<PadKey>()
+    /** The lock key was tapped with nothing to lock: the next key pressed is. */
+    var arming = false
+        private set
+    /** The locked keys a new touch unlocked, and when: up for a moment and then down, so the game gets a press. */
+    private val reopened = mutableMapOf<PadKey, Double>()
     /** When the turbo keys down now started to beat, all together: a press is a press at once. */
     private var beatFrom: Double? = null
 
@@ -67,14 +78,47 @@ class KeyMapper {
     fun release() {
         held = emptySet()
         latched.clear()
+        tapped.clear()
+        locked.clear()
+        arming = false
+        reopened.clear()
         beatFrom = null
+    }
+
+    /**
+     * The lock key was tapped. With a key of its own ([key]) it holds that one, and lets it go the next time. Without: what is locked
+     * goes; else the keys under the fingers are locked, or, with none, the next one pressed is.
+     */
+    fun lock(key: PadKey?) {
+        if (key != null) {
+            val was = locked.remove(key)
+            if (!latched.remove(key) && !was) locked += key
+        } else if (arming) arming = false
+        else if (locked.isNotEmpty() || latched.isNotEmpty()) {
+            locked.clear()
+            latched.clear()
+        }
+        else if (held.isNotEmpty()) locked += held
+        else arming = true
     }
 
     /** [time] in seconds, on any clock that only goes forward. */
     fun map(keys: Set<PadKey>, time: Double): Output {
-        for (key in keys - held) if (rules[key]?.latch == true && !latched.remove(key)) latched.add(key)
+        val new = keys - held
+        if (arming && new.isNotEmpty()) {
+            locked += new
+            arming = false
+        } else for (key in new) {
+            if (locked.remove(key)) reopened[key] = time
+            else if (rules[key]?.latch == true && time - (tapped[key] ?: -1.0) >= SETTLE) {
+                tapped[key] = time
+                if (!latched.remove(key)) latched += key
+            }
+        }
         held = keys
-        val shown = (keys + latched).filterTo(mutableSetOf()) { rules[it]?.latch != true || it in latched }   // not the tap that lets one go
+        reopened.values.removeAll { time - it >= HALF_BEAT }
+        val stay = locked + latched
+        val shown = (keys + stay).filterTo(mutableSetOf()) { (rules[it]?.latch != true || it in stay) && it !in reopened }   // not the tap that lets one go
         val shifted = shown.any { rules[it]?.shift == true }
         val steady = mutableSetOf<PadButton>()
         val beating = mutableSetOf<PadButton>()
@@ -92,16 +136,18 @@ class KeyMapper {
         val all = steady + beating
         if (beating.isEmpty()) {
             beatFrom = null
-            return Output(shown, steady, all, shake, shifted = shifted)
+            return Output(shown, stay, steady, all, shake, beats = reopened.isNotEmpty(), shifted = shifted)
         }
         val from = beatFrom ?: time.also { beatFrom = it }
         val down = floor((time - from) / HALF_BEAT).toLong() % 2 == 0L
-        return Output(shown, if (down) all else steady, all, shake, beats = true, shifted = shifted)
+        return Output(shown, stay, if (down) all else steady, all, shake, beats = true, shifted = shifted)
     }
 
     companion object {
         /** A turbo key is down this long, then up as long: ten presses a second, each longer than a frame of a 30 fps game. */
         const val HALF_BEAT = 0.05
+        /** A key that locks by itself does not change again this soon: a thumb that slides off its edge and back is one tap. */
+        const val SETTLE = 0.2
     }
 }
 

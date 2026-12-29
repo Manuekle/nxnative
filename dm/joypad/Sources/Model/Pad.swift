@@ -87,17 +87,20 @@ enum PadButton: String, CaseIterable, Hashable, Sendable {
     var name: String {
         switch self {
         case .a, .b, .x, .y, .l, .r, .zl, .zr: return rawValue.uppercased()
-        case .ls: return "Left stick"
-        case .rs: return "Right stick"
+        case .ls: return String(localized: "Left stick")
+        case .rs: return String(localized: "Right stick")
         case .plus: return "+"
         case .minus: return "−"
-        case .left, .up, .right, .down: return rawValue.capitalized
-        case .leftSL: return "SL (left)"
-        case .leftSR: return "SR (left)"
-        case .rightSL: return "SL (right)"
-        case .rightSR: return "SR (right)"
+        case .left: return String(localized: "Left")
+        case .up: return String(localized: "Up")
+        case .right: return String(localized: "Right")
+        case .down: return String(localized: "Down")
+        case .leftSL: return String(localized: "SL (left)")
+        case .leftSR: return String(localized: "SR (left)")
+        case .rightSL: return String(localized: "SL (right)")
+        case .rightSR: return String(localized: "SR (right)")
         case .home: return "Home"
-        case .capture: return "Capture"
+        case .capture: return String(localized: "Capture")
         }
     }
 
@@ -127,6 +130,10 @@ struct InputFrame: Equatable, Sendable {
     var touches: [TouchPoint] = []
     /// A shift key is held: the keys that have a second function do that now.
     var shifted = false
+    /// The keys that stay held with no finger on them.
+    var locked: Set<PadKey> = []
+    /// The lock key was tapped: the next key pressed is locked.
+    var arming = false
 
     subscript(side: Side) -> CGVector {
         get { side == .left ? leftStick : rightStick }

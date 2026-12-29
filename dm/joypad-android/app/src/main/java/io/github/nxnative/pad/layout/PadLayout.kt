@@ -8,6 +8,7 @@ import io.github.nxnative.pad.model.PadKey
 import io.github.nxnative.pad.model.PadMode
 import io.github.nxnative.pad.model.Side
 import io.github.nxnative.pad.model.StickRule
+import io.github.nxnative.pad.model.tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -30,6 +31,8 @@ data class Insets(val top: Double = 0.0, val leading: Double = 0.0, val bottom: 
 
 enum class PadAction(val id: String) {
     MENU("menu"),
+    /** Keeps a key held without the finger (KeyMapper.lock). */
+    LOCK("lock"),
     /** To the next open game (shown while the phone is linked to more than one). */
     SWITCH_GAME("switchGame"),
 }
@@ -91,8 +94,11 @@ data class Cluster(val keys: List<PadButton>, val caps: List<KeyCap>, val gap: D
     }
 }
 
-/** [hidden]: taken off the controller by the player; only the layout editor still draws it. */
-data class Control(val id: String, val kind: Kind, val center: Pt, val side: Side, val hidden: Boolean = false) {
+/**
+ * [hidden]: taken off the controller by the player; only the layout editor still draws it. [holds]: the lock key's own button, if it has
+ * one, and [caption] its name in this game.
+ */
+data class Control(val id: String, val kind: Kind, val center: Pt, val side: Side, val hidden: Boolean = false, val holds: PadButton? = null, val caption: String? = null) {
     sealed interface Kind {
         data class Key(val key: PadKey, val shape: KeyShape, val cap: KeyCap) : Kind
         data class Keys(val cluster: Cluster) : Kind
@@ -249,7 +255,7 @@ data class PadLayout(
         fun second(name: String?) = if (name == ButtonTweak.NOTHING) "–" else PadButton.of(name)?.label
         val added = custom.extras.map { extra ->
             val x = extra.x * unit
-            val text = (extra.label ?: names(if (extra.shift == true) "Shift" else if (extra.shake == true) "Shake" else PadButton.of(extra.sends)?.label, extra.also)).ifEmpty { "?" }
+            val text = (extra.label ?: names(if (extra.shift == true) tr("Shift") else if (extra.shake == true) tr("Shake") else PadButton.of(extra.sends)?.label, extra.also)).ifEmpty { "?" }
             Control(
                 "extra.${extra.id}",
                 Control.Kind.Key(PadKey.Extra(extra.id), KeyShape.Capsule(EXTRA_SIZE.w * unit, EXTRA_SIZE.h * unit), KeyCap(KeyLabel.Text(text), latch = extra.latch ?: false, turbo = extra.turbo ?: false, second = second(extra.second))),
@@ -260,7 +266,7 @@ data class PadLayout(
         fun cap(button: PadButton, old: KeyCap): KeyCap {
             val tweak = custom.buttons[button.id] ?: return old
             val sends = PadButton.of(tweak.sends) ?: button
-            val caption = tweak.label ?: if (tweak.shift == true) names("Shift", tweak.also) else if (sends == button && tweak.also == null) null else names(sends.label, tweak.also)
+            val caption = tweak.label ?: if (tweak.shift == true) names(tr("Shift"), tweak.also) else if (sends == button && tweak.also == null) null else names(sends.label, tweak.also)
             return old.copy(caption = caption?.ifEmpty { null }, latch = tweak.latch ?: false, turbo = tweak.turbo ?: false, second = second(tweak.second))
         }
         return copy(
@@ -280,7 +286,8 @@ data class PadLayout(
                     is Control.Kind.Screen -> Control.Kind.Screen(Sz(c.kind.size.w * k, c.kind.size.h * k))
                     is Control.Kind.Camera -> c.kind.copy(size = Sz(c.kind.size.w * k, c.kind.size.h * k))
                 }
-                val new = c.copy(kind = kind, hidden = hidden)
+                val holds = custom.lock.takeIf { c.id == "action.lock" }
+                val new = c.copy(kind = kind, hidden = hidden, holds = holds, caption = holds?.let { custom.buttons[it.id]?.label ?: it.label })
                 if (tweak.dx == 0.0 && tweak.dy == 0.0) return@mapNotNull new
                 val half = new.halfSize   // moved: never off the screen
                 new.copy(center = Pt(within(c.center.x + tweak.dx * unit, half.w, size.w - half.w), within(c.center.y + tweak.dy * unit, half.h, size.h - half.h)))
@@ -378,6 +385,7 @@ data class PadLayout(
                 key(PadButton.ZL, shoulder, "ZL", l(58.0, 236.0)),
                 key(PadButton.MINUS, small, Symbol.MINUS, l(190.0, 148.0)),
                 key(PadButton.CAPTURE, KeyShape.Square(30 * u), Symbol.DOT, l(190.0, 196.0)),
+                action(PadAction.LOCK, 21 * u, Side.LEFT, l(148.0, 238.0)),
 
                 cluster("face", Cluster(StickRule.buttons(Side.RIGHT, PadMode.PAIR), letters("X", "A", "B", "Y"), 42 * u, 25 * u, 10.0), Side.RIGHT, r(78.0, 100.0)),
                 stick(Side.RIGHT, 50 * u, 27 * u, r(194.0, 58.0)),
@@ -424,6 +432,7 @@ data class PadLayout(
                 key(PadButton.ZL, shoulder, "ZL", l(226.0, 116.0)),
                 key(PadButton.MINUS, small, Symbol.MINUS, l(226.0, 176.0)),
                 key(PadButton.CAPTURE, KeyShape.Square(30 * u), Symbol.DOT, r(236.0, 176.0)),
+                action(PadAction.LOCK, 24 * u, Side.LEFT, r(236.0, 110.0)),
             ) else listOf(
                 stick(Side.RIGHT, 64 * u, 33 * u, l(96.0, 100.0)),
                 cluster("face", Cluster(StickRule.buttons(Side.RIGHT, PadMode.RIGHT), letters("Y", "X", "A", "B"), 50 * u, 29 * u, 10.0), Side.RIGHT, r(110.0, 100.0)),
@@ -433,6 +442,7 @@ data class PadLayout(
                 key(PadButton.ZR, shoulder, "ZR", r(236.0, 116.0)),
                 key(PadButton.PLUS, small, Symbol.PLUS, r(236.0, 176.0)),
                 key(PadButton.HOME, small, Symbol.HOUSE, l(226.0, 176.0)),
+                action(PadAction.LOCK, 24 * u, Side.RIGHT, l(226.0, 110.0)),
             )
             return PadLayout(layoutKey(mode, size, insets, scale), mode, listOf(body), controls + action(PadAction.MENU, 20.0, side, Pt(w / 2, bottom - 30)),
                              Pt(w / 2, h * 0.42), max(min(w - 2 * (ox + 300 * u), 220.0), 110.0), Pt(w / 2, top + 12), size, u, Pt(ox, bottom))

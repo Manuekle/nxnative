@@ -1,18 +1,20 @@
 import CoreGraphics
 import Foundation
 
-/// From the keys the fingers hold to what the game gets: a key may send another button or several, stay held after a tap, beat
-/// (turbo), shake, or give the others a second function while it is held (shift).
+/// From the keys the fingers hold to what the game gets: a key may send another button or several, stay held after a tap or with
+/// the lock key, beat (turbo), shake, or give the others a second function while it is held (shift).
 /// Plain Foundation, as Profiles.swift; the Android app's KeyMapper.kt is held to the same results.
 struct KeyMapper {
     struct Output: Equatable {
-        /// The keys to draw pressed: the held ones and the ones a tap left held.
+        /// The keys to draw pressed: the held ones and the locked ones.
         var shown: Set<PadKey> = []
+        /// The keys that stay held with no finger on them.
+        var locked: Set<PadKey> = []
         var buttons: Set<PadButton> = []
         /// The buttons as held, whatever the turbo's beat lets go of now.
         var held: Set<PadButton> = []
         var shake = false
-        /// A turbo key is down: what it presses changes with the time, so map again soon.
+        /// What is pressed changes with the time alone (a turbo key is down, a locked key was just unlocked), so map again soon.
         var beats = false
         /// A shift key is down.
         var shifted = false
@@ -20,10 +22,20 @@ struct KeyMapper {
 
     /// A turbo key is down this long, then up as long: ten presses a second, each longer than a frame of a 30 fps game.
     static let halfBeat = 0.05
+    /// A key that locks by itself does not change again this soon: a thumb that slides off its edge and back is one tap.
+    static let settle = 0.2
 
     private var rules: [PadKey: Rule] = [:]
     private var held: Set<PadKey> = []
+    /// Locked by their own taps (`latch`), and when each last changed.
     private var latched: Set<PadKey> = []
+    private var tapped: [PadKey: Double] = [:]
+    /// Locked with the lock key.
+    private var locked: Set<PadKey> = []
+    /// The lock key was tapped with nothing to lock: the next key pressed is.
+    private(set) var arming = false
+    /// The locked keys a new touch unlocked, and when: up for a moment and then down, so the game gets a press.
+    private var reopened: [PadKey: Double] = [:]
     /// When the turbo keys down now started to beat, all together: a press is a press at once.
     private var beatFrom: Double?
 
@@ -72,18 +84,57 @@ struct KeyMapper {
     mutating func release() {
         held = []
         latched = []
+        tapped = [:]
+        locked = []
+        arming = false
+        reopened = [:]
         beatFrom = nil
+    }
+
+    /// The lock key was tapped. With a key of its own (`key`) it holds that one, and lets it go the next time. Without: what is
+    /// locked goes; else the keys under the fingers are locked, or, with none, the next one pressed is.
+    mutating func lock(_ key: PadKey?) {
+        if let key {
+            if locked.contains(key) || latched.contains(key) {
+                locked.remove(key)
+                latched.remove(key)
+            } else {
+                locked.insert(key)
+            }
+        } else if arming {
+            arming = false
+        } else if !locked.isEmpty || !latched.isEmpty {
+            locked = []
+            latched = []
+        } else if !held.isEmpty {
+            locked = held
+        } else {
+            arming = true
+        }
     }
 
     /// `time` in seconds, on any clock that only goes forward.
     mutating func map(_ keys: Set<PadKey>, time: Double) -> Output {
-        for key in keys.subtracting(held) where rules[key]?.latch == true {
-            if latched.contains(key) { latched.remove(key) } else { latched.insert(key) }
+        let new = keys.subtracting(held)
+        if arming, !new.isEmpty {
+            locked.formUnion(new)
+            arming = false
+        } else {
+            for key in new {
+                if locked.remove(key) != nil {
+                    reopened[key] = time
+                } else if rules[key]?.latch == true, time - (tapped[key] ?? -1) >= Self.settle {
+                    tapped[key] = time
+                    if latched.remove(key) == nil { latched.insert(key) }
+                }
+            }
         }
         held = keys
+        reopened = reopened.filter { time - $0.value < Self.halfBeat }
         var out = Output()
         var beating: Set<PadButton> = []
-        out.shown = keys.union(latched).filter { rules[$0]?.latch != true || latched.contains($0) }   // not the tap that lets one go
+        out.locked = locked.union(latched)
+        out.shown = keys.union(out.locked).filter { (rules[$0]?.latch != true || out.locked.contains($0)) && reopened[$0] == nil }   // not the tap that lets one go
         out.shifted = out.shown.contains { rules[$0]?.shift == true }
         for key in out.shown {
             guard let rule = rules[key] else {
@@ -95,8 +146,8 @@ struct KeyMapper {
             if rule.turbo { beating.formUnion(second ?? rule.sends) } else { out.buttons.formUnion(second ?? rule.sends) }
         }
         out.held = out.buttons.union(beating)
-        out.beats = !beating.isEmpty
-        guard out.beats else {
+        out.beats = !beating.isEmpty || !reopened.isEmpty
+        guard !beating.isEmpty else {
             beatFrom = nil
             return out
         }
