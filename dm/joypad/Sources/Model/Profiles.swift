@@ -85,7 +85,7 @@ struct GyroStick: Codable, Equatable, Sendable {
     /// Only while this button is held (a PadButton's name).
     var hold: String?
 
-    func side(_ mode: PadMode) -> Side { mode == .pair ? (right ? .right : .left) : mode == .right ? .right : .left }
+    func side(_ mode: PadMode) -> Side { mode.side ?? (right ? .right : .left) }
 }
 
 /// What a stick does besides tilting. Directions are the picture's: up is away from the player, however the phone is held.
@@ -117,11 +117,10 @@ struct StickRule: Codable, Equatable, Sendable {
 
     /// The buttons a stick stands in for, as they lie on the controller: north, east, south, west.
     static func buttons(_ side: Side, _ mode: PadMode) -> [PadButton] {
-        switch (mode, side) {
-        case (.pair, .left): return [.up, .right, .down, .left]
-        case (.pair, .right): return [.x, .a, .b, .y]
-        case (.left, _): return [.right, .down, .left, .up]
-        case (.right, _): return [.y, .x, .a, .b]
+        switch mode {
+        case .left: return [.right, .down, .left, .up]
+        case .right: return [.y, .x, .a, .b]
+        case .pair, .leftUp, .rightUp: return side == .left ? [.up, .right, .down, .left] : [.x, .a, .b, .y]
         }
     }
 }
@@ -135,7 +134,7 @@ struct CameraArea: Codable, Equatable, Sendable {
     var flipX = false
     var flipY = false
 
-    func side(_ mode: PadMode) -> Side { mode == .pair ? (left ? .left : .right) : mode == .left ? .left : .right }
+    func side(_ mode: PadMode) -> Side { mode.side ?? (left ? .left : .right) }
 
     /// How far a finger goes for a full tilt is 80 % of this, in points, as with a stick's ring.
     var ring: Double { 90 / min(max(sensitivity, 0.5), 3) }
@@ -408,16 +407,17 @@ extension PadMode {
     /// Which controllers a game takes, as nn::hid::NpadStyleTag bits: 0 Pro Controller, 1 Handheld, 2 a Joy-Con pair, 3 a
     /// left Joy-Con alone, 4 a right one alone. The host gives a pair as either of the first and the third.
     func fits(_ styles: UInt32) -> Bool {
-        switch self {
-        case .pair: return styles & 0b00101 != 0
-        case .left: return styles & 0b01000 != 0
-        case .right: return styles & 0b10000 != 0
+        switch side {
+        case nil: return styles & 0b00101 != 0
+        case .left?: return styles & 0b01000 != 0
+        case .right?: return styles & 0b10000 != 0
         }
     }
 
-    /// How to hold the phone for a game that takes `styles` now (0: not known): as preferred while that fits.
-    static func following(_ preferred: PadMode, styles: UInt32) -> PadMode {
-        if styles == 0 || preferred.fits(styles) { return preferred }
-        return [PadMode.pair, .right, .left].first { $0.fits(styles) } ?? preferred
+    /// How to hold the phone for a game that takes `styles` now (0: not known) and wants a Joy-Con on its own held as `hold`
+    /// says: as preferred while that fits.
+    static func following(_ preferred: PadMode, styles: UInt32, hold: GameInfo.Hold) -> PadMode {
+        let fits = styles == 0 || preferred.fits(styles) ? preferred : [PadMode.pair, .right, .left].first { $0.fits(styles) } ?? preferred
+        return hold == .unknown ? fits : fits.held(upright: hold == .upright)
     }
 }

@@ -38,6 +38,7 @@ enum { ATTR_CONNECTED = 1u << 0, ATTR_WIRED = 1u << 1, ATTR_LEFT_CONN = 1u << 2,
 enum { STICK_THRESH = 0x4000 };
 enum { JOY_HOLD_HORIZONTAL = 1 };   // nn::hid::NpadJoyHoldType, whose default is Vertical (0)
 static _Atomic uint32_t g_hold_type;
+static _Atomic int g_hold_said;   // the game has set it: a game that never does may still be played with a Joy-Con held sideways
 
 // nn::hid::NpadFullKeyState / Handheld / JoyDual / JoyLeft / JoyRight share one layout (0x28)
 typedef struct { int64_t sampling; uint64_t buttons; int32_t lx, ly, rx, ry; uint32_t attributes, _pad; } NpadState;
@@ -1002,6 +1003,7 @@ HLE_FORCE("_ZN2nn3hid13GetNpadStatesEPNS0_16NpadJoyLeftStateEiRKj", "left Joy-Co
 HLE_FORCE("_ZN2nn3hid13GetNpadStatesEPNS0_17NpadJoyRightStateEiRKj", "right Joy-Con states (not connected on the host)", int, h_hid_StatesJoyRight, NpadState *s, int n, const uint32_t *id) { return states(s, n, *id, STYLE_JOYRIGHT); }
 HLE_FORCE("_ZN2nn3hid14DisconnectNpadERKj", "disconnect a controller; ignored by the host", void, h_hid_Disconnect, const uint32_t *id) { (void)id; }
 HLE_FORCE("_ZN2nn3hid18SetNpadJoyHoldTypeENS0_15NpadJoyHoldTypeE", "Joy-Con hold orientation used by the single Joy-Con fallback", void, h_hid_HoldType, int t) {
+    atomic_store(&g_hold_said, 1);
     if (atomic_exchange(&g_hold_type, (uint32_t)t) != (uint32_t)t) LOG("hid Joy-Con hold type %d", t);
 }
 // The game's choice of Joy-Con assignment mode (NpadJoyDeviceType: Left 0, Right 1; NpadJoyAssignmentMode: Dual 0, Single 1).
@@ -1134,6 +1136,7 @@ void dm_game_players_get(dm_game_players *o) {
     o->wanted = (uint8_t)atomic_load(&g_ctrl_max);
     o->playing = (uint8_t)dm_players_reported();
     o->styles = st == 0xffffffffu ? 0 : st;
+    o->hold = !atomic_load(&g_hold_said) ? 0 : atomic_load(&g_hold_type) == JOY_HOLD_HORIZONTAL ? 2 : 1;
 }
 int dm_player_use(int p) {
     if (p < 0 || p >= DM_PLAYERS) return 0;

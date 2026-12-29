@@ -25,7 +25,7 @@ final class MotionSource: @unchecked Sendable {
     private let lock = NSLock()
     // Guarded by `lock`.
     private var pending: [MotionSample] = []
-    private var landscapeRight = true
+    private var rotation = 1
     private var mode: PadMode = .pair
     private var shaker = Shaker()
     private var latest = Reading()
@@ -88,7 +88,13 @@ final class MotionSource: @unchecked Sendable {
     }
 
     func setOrientation(_ o: UIInterfaceOrientation) {
-        lock.withLock { landscapeRight = o != .landscapeLeft }
+        let quarters = switch o {
+        case .portrait: 0
+        case .portraitUpsideDown: 2
+        case .landscapeLeft: 3
+        default: 1
+        }
+        lock.withLock { rotation = quarters }
     }
 
     func setMode(_ m: PadMode) {
@@ -133,9 +139,9 @@ final class MotionSource: @unchecked Sendable {
                                Float(m.gravity.z + m.userAcceleration.z))
         let gravity = SIMD3<Float>(Float(m.gravity.x), Float(m.gravity.y), Float(m.gravity.z))
         let rot = SIMD3<Float>(Float(m.rotationRate.x), Float(m.rotationRate.y), Float(m.rotationRate.z))
-        let right = lock.withLock { landscapeRight }
-        add(picture: MotionFrame.phoneToPicture(acc, landscapeRight: right), gravity: MotionFrame.phoneToPicture(gravity, landscapeRight: right),
-            MotionFrame.phoneToPicture(rot, landscapeRight: right),
+        let turned = lock.withLock { rotation }
+        add(picture: MotionFrame.phoneToPicture(acc, rotation: turned), gravity: MotionFrame.phoneToPicture(gravity, rotation: turned),
+            MotionFrame.phoneToPicture(rot, rotation: turned),
             UInt64(max(0, m.timestamp) * 1_000_000_000))
     }
 

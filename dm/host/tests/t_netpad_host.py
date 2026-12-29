@@ -183,8 +183,8 @@ def main():
                 phones.append(Phone(port2, 0x5000 + i))
                 assert phones[-1].join(host, key) == i + 1, f'phone {i + 2} is not player {i + 2}'
             for i, ph in enumerate(phones[1:], 1):
-                slots, wanted, playing, linked, use, styles = struct.unpack('<BBBBB3xI', ph.recv(GAME))
-                assert (slots, wanted, playing, use, styles) == (4, 0, 1, 1 if i < 4 else 0, 0x1f) and linked >= i + 1, (i, slots, linked, use)
+                slots, wanted, playing, linked, use, hold, styles = struct.unpack('<BBBBBB2xI', ph.recv(GAME))
+                assert (slots, wanted, playing, use, hold, styles) == (4, 0, 1, 1 if i < 4 else 0, 2, 0x1f) and linked >= i + 1, (i, slots, linked, use)
         finally:
             for p in procs:
                 p.kill()

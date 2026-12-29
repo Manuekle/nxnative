@@ -66,6 +66,10 @@ final class AppModel {
 
     private(set) var screen: Screen = .connect
     private(set) var mode: PadMode = .pair
+    /// The controller the layout editor has open, over whatever is behind it.
+    var editing: PadMode?
+    /// The screen stands up: an upright Joy-Con is on it.
+    var upright: Bool { (editing ?? (screen == .controller ? mode : .pair)).upright }
     /// The controller shows without a game, to try it out.
     private(set) var offline = false
     /// The game whose profile is tried out offline, if any: its key and name.
@@ -444,10 +448,11 @@ final class AppModel {
 
     /// The player chose how to hold the phone: kept for this game, whatever the others have.
     func setMode(_ newMode: PadMode) {
-        profiles.setMode(newMode, scope)
+        let asksUpright = !offline && active?.info?.hold == .upright   // upright is the game's wish for now, not the player's
+        profiles.setMode(asksUpright ? newMode.held(upright: false) : newMode, scope)
         guard let active, !offline else { return hold(newMode) }
-        let styles = active.info?.styles ?? 0
-        active.forced = styles == 0 || newMode.fits(styles) ? nil : newMode
+        let asked = PadMode.following(newMode, styles: active.info?.styles ?? 0, hold: active.info?.hold ?? .unknown)
+        active.forced = asked == newMode ? nil : newMode
         setMode(newMode, of: active)
     }
 
@@ -733,9 +738,8 @@ final class AppModel {
         case .latency(let ms):
             s.latencyMs = ms
         case .game(let info):
-            let styles = s.info?.styles
+            if s.info?.styles != info.styles || s.info?.hold != info.hold { s.forced = nil }
             s.info = info
-            if styles != info.styles { s.forced = nil }
             followGame(s)
         case .needKey(let mac):
             if let key = store.key(for: mac) {
@@ -766,6 +770,7 @@ final class AppModel {
             case .pair: self.showNotice(String(localized: "The game takes a Joy-Con pair now"))
             case .left: self.showNotice(String(localized: "The game takes one Joy-Con now: the left one, held sideways"))
             case .right: self.showNotice(String(localized: "The game takes one Joy-Con now: the right one, held sideways"))
+            case .leftUp, .rightUp: self.showNotice(String(localized: "The game wants the Joy-Con upright: stand the phone up"))
             }
         }
     }
@@ -773,7 +778,7 @@ final class AppModel {
     private func wantedMode(_ s: GameSession) -> PadMode? {
         let settings = profiles.settings(s.gameKey)
         guard settings.follow, s.forced == nil, let info = s.info else { return nil }
-        return PadMode.following(settings.mode, styles: info.styles)
+        return PadMode.following(settings.mode, styles: info.styles, hold: info.hold)
     }
 
     private func notPaired(_ s: GameSession, mac: UInt64?) {

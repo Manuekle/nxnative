@@ -184,7 +184,7 @@ private fun ControllerPanel(model: AppModel) = Column(Modifier.fillMaxSize(), Ar
             Label(tr("For games without a profile of their own"), 11.sp, Wii.muted)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (mode in PadMode.entries) ModeChannel(mode, theme, mode == general.mode, Modifier.weight(1f)) { model.profiles.setMode(mode, ProfileScope.General) }
+            for (mode in PadMode.choices) ModeChannel(mode, theme, mode == general.mode.held(upright = false), Modifier.weight(1f)) { model.profiles.setMode(mode, ProfileScope.General) }
         }
         Heading(tr("Colors"), 15.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

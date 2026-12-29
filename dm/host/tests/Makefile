@@ -763,7 +763,7 @@ run: $(B)/t_netpad $(B)/t_netpad_host
 $(B)/t_netpad: t_netpad.c ../pad_net.h ../pad_jc1.h ../pad_pro.h ../hle_haptics.h ../dm_input.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_netpad.c
 # The receiver itself (pad_net_apple.m) with the npad layer stubbed, which t_netpad_host.py drives as a phone over the loopback
-$(B)/t_netpad_host: t_netpad_host.m ../pad_net_apple.m ../pad_net_apple.h ../pad_net.h ../pad_net_panel_mac.m ../pad_net_panel_mac.h $(GAME_H) | $(B)
+$(B)/t_netpad_host: t_netpad_host.m ../pad_net_apple.m ../pad_net_apple.h ../pad_net.h ../dm_input.h ../pad_net_panel_mac.m ../pad_net_panel_mac.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -g -fobjc-arc -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. $(GINC) -o $@ t_netpad_host.m ../pad_net_apple.m ../pad_net_panel_mac.m \
 		-framework Cocoa -framework CoreImage -framework SystemConfiguration
 

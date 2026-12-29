@@ -47,6 +47,7 @@ On the Mac (headless, docked): from a fresh save the opening movie with sound, t
 
 General changes first needed here; each applies to every game:
 
+- **The phone controller follows the Joy-Con hold type** (`hle_hid.c`, `pad_net_apple.m`, NX Pad): [A phone's single Joy-Con in a game that wants it upright](../../../docs/reference/services.md#a-phones-single-joy-con-in-a-game-that-wants-it-upright).
 - **[Repeated scans for integer uses of vertex inputs](../../../docs/reference/shaders.md#repeated-scans-for-integer-uses-of-vertex-inputs)** (resolved). The Mac shader stage for 2.3.0 fell from 743.6 to 523.3 s with an empty nxnative shader cache (M5, 10 workers, two runs per version on `b8b5b5f32`, opposite orders). All 66,087 Metal libraries matched byte for byte.
 - **Steam overlay presentation on macOS:** [Steam overlay on a Metal 4 present](../../../docs/reference/rendering.md#steam-overlay-on-a-metal-4-present). Verified on the base application through a derived profile, not the registered 2.3.0 build.
 - **Bezel Engine 2.9 archives** (`bea_members` reads inline entries): [Bezel Engine 2.9 archives keep their entries inline](../../../docs/reference/shaders.md#bezel-engine-29-archives-keep-their-entries-inline).
@@ -57,6 +58,7 @@ General changes first needed here; each applies to every game:
 ## Open
 
 - **Current (2026-11-05):** the translator deletes 6 bindless accesses in 3 shaders (3 pixel; texture2D 6), whose results read 0: `061eb3acaed2678b` `99e839ad6339f567` `d9bc8141191909f2`. The cause is not traced, and whether a route reaches them is not known. [Losses a shader build reports](../../../docs/reference/shaders.md#losses-a-shader-build-reports).
-- Only one board and one minigame were played; the other boards, modes (Koopathlon, Bowser Kaboom Squad, Rhythm Kitchen, …) and most minigame NROs were not loaded. Motion minigames were turned off at the prompt.
+- Only one board and one minigame were played through; Rhythm Kitchen was entered and its first practice played (below). The other boards and modes (Koopathlon, Bowser Kaboom Squad, …) and most minigame NROs were not loaded.
+- **Motion modes (2026-12-28):** Rhythm Kitchen asks for one Joy-Con each (styles `0x1a`), then sets the vertical hold type as its hall loads, and practises with the Joy-Con upright in the hand. A phone that sends an upright Joy-Con (the packets of [NX Pad](../../joypad/README.md)) gets the game's "good" for a swing on the beat. A whole song, the other motion minigames and Paratroopa's flight are open.
 - Only the 2.3.0 Switch 1 update (`v458752`) and the Switch 2 Edition cartridge Program 0 (`v0`, `2.3.0`) builds are registered.
 - iPhone: not built, not installed, not tested.

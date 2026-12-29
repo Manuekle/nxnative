@@ -26,7 +26,7 @@ void dm_motion_set_hid(int player, const float acc[3], const float rot[3], uint6
 void dm_motion_set_joy(int player, int side, const float acc[3], const float rot[3], uint64_t t) { (void)player; (void)side; (void)acc; (void)rot; (void)t; }
 
 // A four-player game that takes Joy-Con pairs and single ones: a fifth phone is linked but not used
-void dm_game_players_get(dm_game_players *o) { o->slots = 4; o->wanted = 0; o->playing = 1; o->styles = 0x1f; }
+void dm_game_players_get(dm_game_players *o) { o->slots = 4; o->wanted = 0; o->playing = 1; o->styles = 0x1f; o->hold = 2; }
 int dm_player_use(int player) { return player >= 0 && player < 4; }
 
 static net_pad *g_slot[8];

@@ -219,6 +219,50 @@ class ScreensTest {
         }
     }
 
+    @Test @Config(qualifiers = "w390dp-h844dp-port-xhdpi") fun uprightJoyCon() {
+        val stands = mutableListOf<Boolean>()
+        compose.setContent { RootView(model, onStand = { stands += it }, pages = pages) }
+        val jamboree = BuiltInProfile.named("0100965017338000")!!.let { ProfileScope.Game(it.id, it.title) }
+        compose.waitForIdle()
+        assertEquals("the games screen lies down", listOf(false), stands)
+        for (mode in listOf(PadMode.LEFT_UP, PadMode.RIGHT_UP)) {
+            compose.runOnUiThread {
+                model.profiles.setMode(mode, jamboree)
+                model.startOffline(jamboree)
+            }
+            compose.waitForIdle()
+            assertEquals(mode, model.mode)
+            assertTrue(stands.last())
+            picture("controller-upright-${mode.side!!.id}")
+            // The button on the right of the cluster is the one on the right of the Joy-Con
+            val face = surface().tracker.layout.controls.first { it.id == "cluster.face" }.center
+            val u = surface().tracker.layout.unit
+            touch(MotionEvent.ACTION_DOWN, Pt(face.x + 50 * u, face.y))
+            assertEquals(setOf<PadKey>(PadKey.Button(if (mode == PadMode.LEFT_UP) PadButton.RIGHT else PadButton.A)), model.frame.keys)
+            touch(MotionEvent.ACTION_UP, Pt(face.x + 50 * u, face.y))
+            compose.runOnUiThread { model.leave() }
+            compose.waitForIdle()
+            assertFalse(stands.last())
+        }
+        // The switch under the Joy-Cons, and the layout editor over a sideways controller
+        compose.runOnUiThread { model.startOffline(jamboree) }
+        compose.waitForIdle()
+        compose.runOnUiThread { pages.open(Page.Menu) }
+        picture("menu-upright")
+        compose.onNodeWithText("Upright, with the phone standing up").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(PadMode.RIGHT, model.mode)
+        assertFalse(stands.last())
+        compose.runOnUiThread { pages.close(); pages.open(Page.Editor(jamboree, PadMode.RIGHT_UP)) }
+        compose.waitForIdle()
+        assertTrue(stands.last())
+        picture("editor-upright")
+        compose.runOnUiThread { pages.close() }
+        compose.waitForIdle()
+        assertFalse(stands.last())
+        compose.runOnUiThread { model.leave() }
+    }
+
     @Test fun lockKeyHoldsThroughTheSurface() {
         show()
         compose.runOnUiThread { model.startOffline(mk8) }

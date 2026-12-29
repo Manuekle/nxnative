@@ -972,6 +972,16 @@
         }
       }
     },
+    "Left Joy-Con, upright" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joy-Con izquierdo, en vertical"
+          }
+        }
+      }
+    },
     "Left stick" : {
       "localizations" : {
         "es" : {
@@ -1774,6 +1784,16 @@
         }
       }
     },
+    "Right Joy-Con, upright" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joy-Con derecho, en vertical"
+          }
+        }
+      }
+    },
     "Right stick" : {
       "localizations" : {
         "es" : {
@@ -2234,6 +2254,16 @@
         }
       }
     },
+    "The game wants the Joy-Con upright: stand the phone up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego pide el Joy-Con en vertical: pon el teléfono de pie"
+          }
+        }
+      }
+    },
     "The one I press" : {
       "localizations" : {
         "es" : {
@@ -2453,6 +2483,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arriba y abajo"
+          }
+        }
+      }
+    },
+    "Upright, with the phone standing up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En vertical, con el teléfono de pie"
           }
         }
       }

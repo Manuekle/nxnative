@@ -12,6 +12,7 @@ import io.github.nxnative.pad.layout.KeyCap
 import io.github.nxnative.pad.layout.PadLayout
 import io.github.nxnative.pad.layout.Pt
 import io.github.nxnative.pad.layout.Sz
+import io.github.nxnative.pad.link.GameInfo
 import io.github.nxnative.pad.link.MotionSample
 import io.github.nxnative.pad.link.PadSnapshot
 import io.github.nxnative.pad.link.PairCrypto
@@ -65,13 +66,13 @@ class ParityTest {
 
     @Test fun layouts() {
         val all = vectors.getJSONArray("layouts").objects()
-        assertEquals(48, all.size)
+        assertEquals(80, all.size)
         for (v in all) {
             val profile = v.getString("profile")
             val settings = PadSettings.resolve(PadSettings(), if (profile == "plain") null else mk8, if (profile == "mk8 mine") player else null)
             val mode = PadMode.of(v.getString("mode"))!!
             val what = "$profile ${mode.id} ${v.getDouble("width")}"
-            val layout = PadLayout.make(mode, Sz(v.getDouble("width"), v.getDouble("height")), Insets(0.0, v.getDouble("leading"), v.getDouble("bottom"), v.getDouble("trailing")),
+            val layout = PadLayout.make(mode, Sz(v.getDouble("width"), v.getDouble("height")), Insets(v.getDouble("top"), v.getDouble("leading"), v.getDouble("bottom"), v.getDouble("trailing")),
                                         settings.scale, profile == "plain", settings.custom(mode), v.getBoolean("editing"))
             assertEquals(what, v.getDouble("unit"), layout.unit, 0.001)
             near("$what status", v.getJSONArray("status"), layout.statusCenter.x, layout.statusCenter.y, layout.statusWidth)
@@ -145,7 +146,7 @@ class ParityTest {
         assertEquals(lists(vectors.getJSONObject("upToDate").getJSONObject("extras")), old.extras.mapValues { e -> e.value.map { it.id } })
         assertEquals(lists(vectors.getJSONObject("upToDate").getJSONObject("layout")), old.layout.mapValues { it.value.keys.sorted() })
         for (v in vectors.getJSONArray("following").objects()) {
-            assertEquals(v.toString(), v.getString("mode"), PadMode.following(PadMode.of(v.getString("preferred"))!!, v.getLong("styles")).id)
+            assertEquals(v.toString(), v.getString("mode"), PadMode.following(PadMode.of(v.getString("preferred"))!!, v.getLong("styles"), GameInfo.Hold.entries[v.getInt("hold")]).id)
         }
     }
 
@@ -205,7 +206,7 @@ class ParityTest {
             near("shake at ${v[0]}", v, doubleArrayOf(v[0], acc.toDouble(), rot.toDouble()), 1e-5)
         }
         for (v in vectors.getJSONArray("motion").objects()) {
-            val o = MotionFrame.pictureToJoyCon(MotionFrame.phoneToPicture(Vec3(1f, 2f, 3f), if (v.getBoolean("landscapeRight")) 1 else 3), PadMode.of(v.getString("mode"))!!)
+            val o = MotionFrame.pictureToJoyCon(MotionFrame.phoneToPicture(Vec3(1f, 2f, 3f), v.getInt("rotation")), PadMode.of(v.getString("mode"))!!)
             near("$v", v.getJSONArray("out"), o.x.toDouble(), o.y.toDouble(), o.z.toDouble())
         }
     }

@@ -87,7 +87,7 @@ data class GyroStick(
 ) {
     enum class Style(val id: String) { WHEEL("wheel"), AIM("aim") }
 
-    fun side(mode: PadMode) = when (mode) { PadMode.PAIR -> if (right) Side.RIGHT else Side.LEFT; PadMode.LEFT -> Side.LEFT; PadMode.RIGHT -> Side.RIGHT }
+    fun side(mode: PadMode) = mode.side ?: if (right) Side.RIGHT else Side.LEFT
 
     fun json(): JSONObject = JSONObject().put("style", style.id).put("right", right).put("sensitivity", sensitivity).put("flipX", flipX).put("flipY", flipY).putOpt("hold", hold)
 
@@ -142,7 +142,7 @@ data class CameraArea(
     val sensitivity: Double = 1.0,
     val flipX: Boolean = false, val flipY: Boolean = false,
 ) {
-    fun side(mode: PadMode) = when (mode) { PadMode.PAIR -> if (left) Side.LEFT else Side.RIGHT; PadMode.LEFT -> Side.LEFT; PadMode.RIGHT -> Side.RIGHT }
+    fun side(mode: PadMode) = mode.side ?: if (left) Side.LEFT else Side.RIGHT
 
     /** How far a finger goes for a full tilt is 80 % of this, in dp, as with a stick's ring. */
     val ring get() = 90 / sensitivity.coerceIn(0.5, 3.0)

@@ -1,6 +1,7 @@
 package io.github.nxnative.pad.app
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
@@ -28,7 +29,7 @@ import io.github.nxnative.pad.ui.PagesView
 import io.github.nxnative.pad.ui.PairScreen
 import io.github.nxnative.pad.ui.ProfileChooser
 
-/** The app's one window: landscape, without the system's bars. The state is AppModel's, which outlives it. */
+/** The app's one window: landscape, or standing up for an upright Joy-Con, without the system's bars. The state is AppModel's, which outlives it. */
 class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
     private val app get() = application as PadApplication
     private val askNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { app.model.browser.start() }
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        setContent { RootView(app.model, ::playing) }
+        setContent { RootView(app.model, ::playing, ::stand) }
         if (savedInstanceState == null) {
             app.phone.networkPermission?.takeIf { !app.phone.mayUseNetwork() }?.let(askNetwork::launch)
             openLink(intent)
@@ -84,6 +85,11 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         app.phone.setFastWifi(on)
     }
 
+    /** An upright Joy-Con is on the screen, which stands up with it. */
+    private fun stand(upright: Boolean) {
+        requestedOrientation = if (upright) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
     // Which way the screen is turned: the sensors' frame depends on it, and from one landscape to the other nothing else tells
 
     override fun onDisplayChanged(displayId: Int) = turned()
@@ -97,7 +103,8 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
 }
 
 @Composable
-fun RootView(model: AppModel, onPlaying: (Boolean) -> Unit = {}, pages: Pages = remember { Pages() }) = Box(Modifier.fillMaxSize()) {
+fun RootView(model: AppModel, onPlaying: (Boolean) -> Unit = {}, onStand: (Boolean) -> Unit = {}, pages: Pages = remember { Pages() }) = Box(Modifier.fillMaxSize()) {
+    LaunchedEffect(model.upright) { onStand(model.upright) }
     LaunchedEffect(Unit) {
         var last = model.screen
         snapshotFlow { model.screen }.collect {

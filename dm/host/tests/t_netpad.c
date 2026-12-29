@@ -163,10 +163,10 @@ int main(void) {
     assert(nxpd_player_lights(0) == 0x01 && nxpd_player_lights(7) == 0x06 && nxpd_player_lights(-1) == 0 && nxpd_player_lights(8) == 0);
 
     // GAME: what the game takes and whether it uses this phone
-    dm_game_players g = {4, 1, 2, 0x1f};
+    dm_game_players g = {4, 1, 2, 0x1f, 1};
     n = nxpd_game(b, 24, &g, 5, 2);
     assert(n == NXPD_HEADER + 12 && b[5] == NXPD_GAME && nxpd_u32(b + 8) == 24 && b[12] == 4 && b[13] == 1 && b[14] == 2 && b[15] == 5 && b[16] == 2);
-    assert(b[17] == 0 && nxpd_u16(b + 18) == 0 && nxpd_u32(b + 20) == 0x1f);
+    assert(b[17] == 1 && nxpd_u16(b + 18) == 0 && nxpd_u32(b + 20) == 0x1f);   // 1: it wants a Joy-Con on its own held upright
 
     // LIGHTS, KICK, PONG
     n = nxpd_byte(b, NXPD_LIGHTS, 31, 0x0F); assert(n == NXPD_HEADER + 1 && b[5] == NXPD_LIGHTS && b[12] == 0x0F);

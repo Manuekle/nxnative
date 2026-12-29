@@ -41,7 +41,7 @@ struct RumbleMixer {
     mutating func mix(_ motors: [Vibration], mode: PadMode, time: Double) -> Output {
         var al = 0.0, ah = 0.0, fl = 160.0, fh = 320.0
         for (i, m) in motors.enumerated() {
-            if mode == .left && i != 0 || mode == .right && i != 1 { continue }
+            if let side = mode.side, i != side.rawValue { continue }
             let l = Self.amplitude(m.ampLow), h = Self.amplitude(m.ampHigh)
             if l > al { al = l; fl = Self.frequency(m.freqLow, 160) }
             if h > ah { ah = h; fh = Self.frequency(m.freqHigh, 320) }

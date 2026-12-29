@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct NXPadApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
 
     init() {
@@ -24,6 +25,31 @@ struct NXPadApp: App {
     }
 }
 
+/// Which way the screen may turn: sideways, but for an upright Joy-Con, which stands up.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    private static var turns: UIInterfaceOrientationMask = .landscape
+
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        Self.turns
+    }
+
+    static func stand(_ upright: Bool) {
+        let new: UIInterfaceOrientationMask = upright ? .portrait : .landscape
+        guard new != turns else { return }
+        turns = new
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                var top = window.rootViewController
+                while let c = top {
+                    c.setNeedsUpdateOfSupportedInterfaceOrientations()
+                    top = c.presentedViewController
+                }
+            }
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: new))
+        }
+    }
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -41,6 +67,7 @@ struct RootView: View {
         }
         .background(OrientationReader { model.setOrientation($0) })
         .animation(.easeInOut(duration: 0.2), value: model.screen)
+        .onChange(of: model.upright) { _, upright in AppDelegate.stand(upright) }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onChange(of: scenePhase) { _, phase in

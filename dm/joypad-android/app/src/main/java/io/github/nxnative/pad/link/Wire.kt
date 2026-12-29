@@ -146,8 +146,9 @@ object Wire {
                 CHALLENGE -> Incoming.Challenge(b.getLong(), b.bytes(16))
                 GAME -> {
                     val slots = b.u8(); val wanted = b.u8(); val playing = b.u8(); val phones = b.u8(); val use = b.u8()
-                    b.bytes(3)
-                    Incoming.Game(GameInfo(slots, wanted, playing, phones, GameInfo.Use.entries.getOrElse(use) { GameInfo.Use.UNUSED }, b.getInt().toLong() and 0xFFFFFFFFL))
+                    val hold = GameInfo.Hold.entries.getOrElse(b.u8()) { GameInfo.Hold.UNKNOWN }
+                    b.bytes(2)
+                    Incoming.Game(GameInfo(slots, wanted, playing, phones, GameInfo.Use.entries.getOrElse(use) { GameInfo.Use.UNUSED }, b.getInt().toLong() and 0xFFFFFFFFL, hold))
                 }
                 else -> null
             }
@@ -225,8 +226,8 @@ data class PadSnapshot(
             fun bits(side: Side) = buttons.filter { it.side == side }.fold(0) { all, b -> b.bit?.let { all or (1 shl it) } ?: all }
             return PadSnapshot(
                 bits(Side.LEFT), bits(Side.RIGHT),
-                when (mode) { PadMode.PAIR -> StickValue(left); PadMode.LEFT -> StickValue(Vec2(left.y, -left.x)); PadMode.RIGHT -> StickValue() },
-                when (mode) { PadMode.PAIR -> StickValue(right); PadMode.LEFT -> StickValue(); PadMode.RIGHT -> StickValue(Vec2(-right.y, right.x)) },
+                when (mode) { PadMode.PAIR, PadMode.LEFT_UP -> StickValue(left); PadMode.LEFT -> StickValue(Vec2(left.y, -left.x)); else -> StickValue() },
+                when (mode) { PadMode.PAIR, PadMode.RIGHT_UP -> StickValue(right); PadMode.RIGHT -> StickValue(Vec2(-right.y, right.x)); else -> StickValue() },
                 buttons.fold(0) { all, b -> b.extra?.let { all or (1 shl it) } ?: all },
             )
         }
@@ -246,7 +247,11 @@ data class GameInfo(
     val use: Use = Use.PLAYS,
     /** The controllers it takes now, nn::hid::NpadStyleTag bits; 0 while it has not said. */
     val styles: Long = 0,
+    val hold: Hold = Hold.UNKNOWN,
 ) {
+    /** How the game wants a Joy-Con on its own held (nn::hid::SetNpadJoyHoldType); unknown: it has not said, or its host is from before hosts told. */
+    enum class Hold { UNKNOWN, UPRIGHT, SIDEWAYS }
+
     enum class Use {
         /** The game has no place for this phone's player. */
         UNUSED, PLAYS,

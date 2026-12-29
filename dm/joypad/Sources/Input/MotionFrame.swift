@@ -5,18 +5,23 @@ import Foundation
 /// Profiles.swift; the Android app's MotionFrame.kt is held to the same results.
 enum MotionFrame {
     /// The phone's hardware frame (portrait: x right, y up, z out of the screen) turned into the picture's, as
-    /// dm/host/motion_fusion.h's motion_phone_to_switch does. `landscapeRight`: the interface is landscape right, the phone's
-    /// top edge to the left; otherwise its top edge is to the right.
-    static func phoneToPicture(_ v: SIMD3<Float>, landscapeRight: Bool) -> SIMD3<Float> {
-        landscapeRight ? SIMD3(-v.y, v.x, v.z) : SIMD3(v.y, -v.x, v.z)
+    /// dm/host/motion_fusion.h's motion_phone_to_switch does. `rotation` is the interface's, in quarter turns, as Android counts
+    /// them: 0 is portrait, 1 has the phone's top edge to the left (landscape right), 3 to the right.
+    static func phoneToPicture(_ v: SIMD3<Float>, rotation: Int) -> SIMD3<Float> {
+        switch rotation {
+        case 1: return SIMD3(-v.y, v.x, v.z)
+        case 2: return SIMD3(-v.x, -v.y, v.z)
+        case 3: return SIMD3(v.y, -v.x, v.z)
+        default: return v
+        }
     }
 
-    /// The picture's frame turned into the upright Joy-Con's. A pair is held upright, faces to the player: the picture's
-    /// frame as it is. One Joy-Con is held sideways, the left one turned a quarter counterclockwise and the right one a
-    /// quarter clockwise: dm/host/pad_jc1.h's jc1_sideways_vec, undone.
+    /// The picture's frame turned into the upright Joy-Con's. A pair is held upright, faces to the player, and so is one Joy-Con
+    /// on a phone that stands up: the picture's frame as it is. One held sideways is the left one turned a quarter
+    /// counterclockwise or the right one a quarter clockwise: dm/host/pad_jc1.h's jc1_sideways_vec, undone.
     static func pictureToJoyCon(_ v: SIMD3<Float>, _ mode: PadMode) -> SIMD3<Float> {
         switch mode {
-        case .pair: return v
+        case .pair, .leftUp, .rightUp: return v
         case .left: return SIMD3(v.y, -v.x, v.z)
         case .right: return SIMD3(-v.y, v.x, v.z)
         }

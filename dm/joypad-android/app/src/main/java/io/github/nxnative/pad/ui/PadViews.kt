@@ -304,16 +304,11 @@ fun PlayerLights(lights: Int, theme: PadTheme, modifier: Modifier = Modifier) = 
 @Composable
 fun MiniPad(mode: PadMode, theme: PadTheme) = when (mode) {
     PadMode.PAIR -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (side in Side.entries) {
-            val left = side == Side.LEFT
-            val shape = if (left) RoundedCornerShape(14.dp, 3.dp, 3.dp, 14.dp) else RoundedCornerShape(3.dp, 14.dp, 14.dp, 3.dp)
-            Box(Modifier.size(26.dp, 56.dp).clip(shape).background(theme.body(side)).border(1.dp, theme.bodyEdge, shape)) {
-                Box(Modifier.align(if (left) Alignment.CenterEnd else Alignment.CenterStart).width(3.dp).fillMaxHeight().background(theme.rail(side)))
-                Dot(theme, 10.dp, Modifier.align(Alignment.Center).offset(y = if (left) (-9).dp else 9.dp))
-            }
-        }
+        for (side in Side.entries) MiniHalf(side, theme)
     }
-    else -> {
+    PadMode.LEFT_UP -> MiniHalf(Side.LEFT, theme)
+    PadMode.RIGHT_UP -> MiniHalf(Side.RIGHT, theme)
+    PadMode.LEFT, PadMode.RIGHT -> {
         val side = if (mode == PadMode.LEFT) Side.LEFT else Side.RIGHT
         val shape = RoundedCornerShape(3.dp, 3.dp, 14.dp, 14.dp)
         Box(Modifier.size(62.dp, 30.dp).clip(shape).background(theme.body(side)).border(1.dp, theme.bodyEdge, shape)) {
@@ -323,6 +318,16 @@ fun MiniPad(mode: PadMode, theme: PadTheme) = when (mode) {
                 Dot(theme, 7.dp)
             }
         }
+    }
+}
+
+@Composable
+private fun MiniHalf(side: Side, theme: PadTheme) {
+    val left = side == Side.LEFT
+    val shape = if (left) RoundedCornerShape(14.dp, 3.dp, 3.dp, 14.dp) else RoundedCornerShape(3.dp, 14.dp, 14.dp, 3.dp)
+    Box(Modifier.size(26.dp, 56.dp).clip(shape).background(theme.body(side)).border(1.dp, theme.bodyEdge, shape)) {
+        Box(Modifier.align(if (left) Alignment.CenterEnd else Alignment.CenterStart).width(3.dp).fillMaxHeight().background(theme.rail(side)))
+        Dot(theme, 10.dp, Modifier.align(Alignment.Center).offset(y = if (left) (-9).dp else 9.dp))
     }
 }
 

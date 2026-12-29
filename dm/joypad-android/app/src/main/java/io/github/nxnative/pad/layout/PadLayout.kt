@@ -225,7 +225,7 @@ data class PadLayout(
 
     /**
      * Where one more key goes: the place nearest the right thumb's buttons that is on the shell and on nothing else. The middle is
-     * left to what is shown there. null when the controls leave no room.
+     * left to what is shown there, or an upright Joy-Con's top. null when the controls leave no room.
      */
     fun freePlace(): Place? {
         val thumb = controls.lastOrNull { it.kind is Control.Kind.Keys }?.center ?: return null
@@ -236,7 +236,7 @@ data class PadLayout(
         for (side in listOf("left", "right")) for (x in 0..400 step 4) for (up in 0..400 step 4) {
             val p = Pt(if (side == "left") origin.x + x * unit else size.w - origin.x - x * unit, origin.y - up * unit)
             val d = (p.x - thumb.x) * (p.x - thumb.x) + (p.y - thumb.y) * (p.y - thumb.y)
-            if (d >= nearest - 0.001 || abs(p.x - size.w / 2) < 108 + half.w || bodies.none { it.holds(p, half) }) continue
+            if (d >= nearest - 0.001 || (if (mode.upright) p.y < statusCenter.y + 80 + half.h else abs(p.x - size.w / 2) < 108 + half.w) || bodies.none { it.holds(p, half) }) continue
             if (controls.any { c -> !c.isArea && c.halfSize.let { abs(c.center.x - p.x) < it.w + half.w + gap && abs(c.center.y - p.y) < it.h + half.h + gap } }) continue
             nearest = d
             best = Place(side, x.toDouble(), up.toDouble())
@@ -247,9 +247,9 @@ data class PadLayout(
     private fun customized(custom: PadCustom, editing: Boolean): PadLayout {
         // First: drawn under the others
         val camera = custom.camera?.side(mode)?.let { side ->
-            Control("camera", Control.Kind.Camera(side, Sz(CAMERA_SIZE.w * unit, CAMERA_SIZE.h * unit)), Pt(size.w / 2, size.h * 0.7), side)
+            Control("camera", Control.Kind.Camera(side, Sz(CAMERA_SIZE.w * unit, CAMERA_SIZE.h * unit)), if (mode.upright) statusCenter else Pt(size.w / 2, size.h * 0.7), side)
         }
-        val screen = Control("touchscreen", Control.Kind.Screen(Sz(SCREEN_SIZE.w * unit, SCREEN_SIZE.h * unit)), Pt(size.w / 2, size.h * 0.46), if (mode == PadMode.RIGHT) Side.RIGHT else Side.LEFT)
+        val screen = Control("touchscreen", Control.Kind.Screen(Sz(SCREEN_SIZE.w * unit, SCREEN_SIZE.h * unit)), if (mode.upright) statusCenter else Pt(size.w / 2, size.h * 0.46), mode.side ?: Side.LEFT)
         /** "A+B": what a key of more than one button presses. */
         fun names(first: String?, also: List<String>?) = (listOfNotNull(first) + also.orEmpty().mapNotNull { PadButton.of(it)?.label }.filter { it != first }).joinToString("+")
         fun second(name: String?) = if (name == ButtonTweak.NOTHING) "–" else PadButton.of(name)?.label
@@ -260,7 +260,7 @@ data class PadLayout(
                 "extra.${extra.id}",
                 Control.Kind.Key(PadKey.Extra(extra.id), KeyShape.Capsule(EXTRA_SIZE.w * unit, EXTRA_SIZE.h * unit), KeyCap(KeyLabel.Text(text), latch = extra.latch ?: false, turbo = extra.turbo ?: false, second = second(extra.second))),
                 Pt(if (extra.side == "left") origin.x + x else size.w - origin.x - x, origin.y - extra.up * unit),
-                when (mode) { PadMode.LEFT -> Side.LEFT; PadMode.RIGHT -> Side.RIGHT; PadMode.PAIR -> if (extra.side == "left") Side.LEFT else Side.RIGHT },
+                mode.side ?: if (extra.side == "left") Side.LEFT else Side.RIGHT,
             )
         }
         fun cap(button: PadButton, old: KeyCap): KeyCap {
@@ -313,7 +313,11 @@ data class PadLayout(
          */
         fun make(mode: PadMode, size: Sz, insets: Insets, scale: Double = 1.0, switcher: Boolean = false, custom: PadCustom = PadCustom(), editing: Boolean = false): PadLayout {
             if (size.w <= 200 || size.h <= 150) return EMPTY
-            val base = if (mode == PadMode.PAIR) pair(size, insets, scale) else single(mode, size, insets, scale)
+            val base = when (mode) {
+                PadMode.PAIR -> pair(size, insets, scale)
+                PadMode.LEFT, PadMode.RIGHT -> single(mode, size, insets, scale)
+                PadMode.LEFT_UP, PadMode.RIGHT_UP -> standing(mode, size, insets, scale)
+            }
             val layout = base.customized(custom, editing).let { it.copy(key = it.key.copy(switcher = switcher)) }
             val menu = layout.control(PadAction.MENU)
             if (!switcher || menu == null) return layout
@@ -446,6 +450,59 @@ data class PadLayout(
             )
             return PadLayout(layoutKey(mode, size, insets, scale), mode, listOf(body), controls + action(PadAction.MENU, 20.0, side, Pt(w / 2, bottom - 30)),
                              Pt(w / 2, h * 0.42), max(min(w - 2 * (ox + 300 * u), 220.0), 110.0), Pt(w / 2, top + 12), size, u, Pt(ox, bottom))
+        }
+
+        /**
+         * One Joy-Con held upright, the phone standing in one hand: the rail on the side the Joy-Con has it, the stick and the face
+         * buttons one above the other as on the real one (the right one's stick below, the left one's above), within a thumb's reach
+         * from the bottom; the shoulders and SL and SR over them, and the status at the top. x counts from the middle, away from the rail.
+         */
+        private fun standing(mode: PadMode, size: Sz, insets: Insets, scale: Double): PadLayout {
+            val right = mode == PadMode.RIGHT_UP
+            val side = if (right) Side.RIGHT else Side.LEFT
+            val w = size.w
+            val h = size.h
+            val edge = SHELL_MARGIN
+            val rail = 8.0
+            val shellTop = max(insets.top - 10, SHELL_MARGIN)   // clear of the camera
+            val shellW = w - 2 * edge
+            val shellH = h - shellTop - SHELL_MARGIN
+            val outer = min(shellW * 0.3, 130.0)
+            val inner = 40.0
+            val body = BodyPiece("body", side, Box(edge, shellTop, shellW, shellH), if (right) listOf(18.0, inner, outer, outer) else listOf(outer, outer, inner, 18.0),
+                                 Box(if (right) edge else edge + shellW - rail, shellTop, rail, shellH))
+            val top = shellTop + 10
+            val bottom = h - max(insets.bottom, 20.0) - 16
+            val u = minOf(unit(w, scale), (shellW - rail - 16) / 352, (bottom - top) / 748)
+            val away = if (right) 1 else -1
+            val middle = w / 2 + away * rail / 2
+            fun p(x: Double, up: Double) = Pt(middle + away * x * u, bottom - up * u)
+            val shoulder = KeyShape.Capsule(150 * u, 46 * u)
+            val railKey = KeyShape.Capsule(96 * u, 38 * u)
+            val small = KeyShape.Circle(17 * u)
+            fun face(caps: List<KeyCap>) = Cluster(StickRule.buttons(side, mode), caps, 50 * u, 29 * u, 10.0)
+            val controls = if (right) listOf(
+                stick(Side.RIGHT, 64 * u, 33 * u, p(0.0, 138.0)),
+                cluster("face", face(letters("X", "A", "B", "Y")), Side.RIGHT, p(0.0, 302.0)),
+                key(PadButton.R, shoulder, "R", p(-84.0, 418.0)),
+                key(PadButton.ZR, shoulder, "ZR", p(84.0, 418.0)),
+                key(PadButton.RIGHT_SL, railKey, "SL", p(-110.0, 474.0)),
+                key(PadButton.RIGHT_SR, railKey, "SR", p(110.0, 474.0)),
+                key(PadButton.PLUS, small, Symbol.PLUS, p(0.0, 474.0)),
+                key(PadButton.HOME, small, Symbol.HOUSE, p(130.0, 26.0)),
+            ) else listOf(
+                stick(Side.LEFT, 64 * u, 33 * u, p(0.0, 317.0)),
+                cluster("face", face(ARROWS), Side.LEFT, p(0.0, 153.0)),
+                key(PadButton.L, shoulder, "L", p(-84.0, 418.0)),
+                key(PadButton.ZL, shoulder, "ZL", p(84.0, 418.0)),
+                key(PadButton.LEFT_SL, railKey, "SL", p(-110.0, 474.0)),
+                key(PadButton.LEFT_SR, railKey, "SR", p(110.0, 474.0)),
+                key(PadButton.MINUS, small, Symbol.MINUS, p(0.0, 474.0)),
+                key(PadButton.CAPTURE, KeyShape.Square(30 * u), Symbol.DOT, p(130.0, 26.0)),
+            )
+            return PadLayout(layoutKey(mode, size, insets, scale), mode, listOf(body),
+                             controls + action(PadAction.LOCK, 24 * u, side, p(-130.0, 26.0)) + action(PadAction.MENU, 20.0, side, p(0.0, 26.0)),
+                             Pt(middle, (top + 24 + bottom - 505 * u) / 2), min(w - 80, 260.0), Pt(middle, top + 12), size, u, Pt(edge + 8, bottom))
         }
     }
 }

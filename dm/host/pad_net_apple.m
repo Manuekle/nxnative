@@ -109,7 +109,7 @@ static void np_addr_text(const struct sockaddr_storage *a, char *out, size_t cap
     }
     snprintf(out, cap, "%s port %d", ip, port);
 }
-static const char *np_sides_text(uint8_t sides) { return sides == 3 ? "a Joy-Con pair" : sides == 1 ? "a left Joy-Con held sideways" : "a right Joy-Con held sideways"; }
+static const char *np_sides_text(uint8_t sides) { return sides == 3 ? "a Joy-Con pair" : sides == 1 ? "a left Joy-Con" : "a right Joy-Con"; }
 static void np_joy_release(int pl, int side) { if (g_joy && pl >= 0) { dm_joy_set(pl, side, 0, 0, 0); dm_motion_clear_joy(pl, side); } }
 
 // GAME after a WELCOME (now) and from the tick: how many players and which Joy-Cons the game takes, and whether it uses this phone

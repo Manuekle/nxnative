@@ -276,11 +276,17 @@ fun PercentRow(name: String, value: Double, range: ClosedFloatingPointRange<Doub
     }
 }
 
-/** The three ways to hold the phone, side by side. */
+/** Which Joy-Cons the phone stands for, side by side, and whether one on its own is held upright. */
 @Composable
-fun ModeRow(selected: PadMode, onPick: (PadMode) -> Unit) = FormRow {
+fun ModeRows(selected: PadMode, onPick: (PadMode) -> Unit) {
+    ModeRow(selected.held(upright = false)) { onPick(it.held(selected.upright)) }
+    if (selected.side != null) ToggleRow(tr("Upright, with the phone standing up"), selected.upright) { onPick(selected.held(it)) }
+}
+
+@Composable
+private fun ModeRow(selected: PadMode, onPick: (PadMode) -> Unit) = FormRow {
     Row(Modifier.fillMaxWidth().background(Wii.lineSoft, CircleShape).padding(3.dp)) {
-        for (mode in PadMode.entries) {
+        for (mode in PadMode.choices) {
             val on = mode == selected
             Box(
                 Modifier.weight(1f).then(if (on) Modifier.shade(CircleShape, Wii.shadow.copy(alpha = 0.18f), 2.dp, 1.dp).background(Color.White, CircleShape) else Modifier)

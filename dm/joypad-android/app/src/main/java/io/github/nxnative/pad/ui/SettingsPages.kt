@@ -61,7 +61,7 @@ fun MenuPage(model: AppModel, pages: Pages) = Form {
         }
     }
     Group(tr("How to hold the phone")) {
-        ModeRow(model.mode, model::choose)
+        ModeRows(model.mode, model::choose)
         (model.scope as? ProfileScope.Game)?.let { ActionRow(tr("More for this game"), chevron = true) { pages.open(Page.Profile(it, playing = true)) } }
         ActionRow(tr("Test motion and vibration"), chevron = true) { pages.open(Page.Motion(model.scope)) }
         ActionRow(tr("Settings"), chevron = true) { pages.open(Page.Settings) }
@@ -191,7 +191,7 @@ fun GameProfilePage(model: AppModel, pages: Pages, scope: ProfileScope.Game, pla
         builtIn?.tip.takeIf { use == ProfileUse.GAME },
         builtIn?.players?.let { if (it == 1) tr("One player.") else tr("1 to %lld players on one Mac, each with a phone or another controller.", it) },
     )) {
-        ModeRow(mode) { if (here) model.choose(it) else model.profiles.setMode(it, scope) }
+        ModeRows(mode) { if (here) model.choose(it) else model.profiles.setMode(it, scope) }
         ToggleRow(tr("Change by itself when the game asks"), s.follow) { on -> model.profiles.set(scope, { it.copy(follow = on) }, { it.copy(follow = on) }) }
     }
     if (use == ProfileUse.CUSTOM) {
@@ -259,16 +259,20 @@ fun ProfileChooser(model: AppModel, pages: Pages, scope: ProfileScope.Game) = Bo
     Column(Modifier.fillMaxSize().safeArea().padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Label(scope.title, 13.sp, Wii.blueText, wii = true, lines = 1)
         Heading(tr("Which controller do you want?"), 20.sp)
-        Row(Modifier.weight(1f, fill = false).height(IntrinsicSize.Min), Arrangement.spacedBy(14.dp)) {
-            for (choice in ControllerChoice.all(scope, model.profiles)) Pressable({
-                if (choice.use == ProfileUse.CUSTOM) startOwn(model, pages, scope, model.mode) else model.pick(choice.use, scope)
-            }, Modifier.widthIn(max = 230.dp).weight(1f).fillMaxHeight()) { pressed ->
-                Column(Modifier.wiiChannel(selected = pressed || choice.use == now).padding(14.dp), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                    Sign(choice.icon, 32.dp, Wii.blue)
-                    Label(choice.title, 16.sp, Wii.textStrong, wii = true, lines = 2, align = TextAlign.Center)
-                    Label(choice.detail, 12.sp, Wii.muted, lines = 4, align = TextAlign.Center)
-                }
+        val choices = ControllerChoice.all(scope, model.profiles)
+        @Composable
+        fun Card(choice: ControllerChoice, modifier: Modifier) = Pressable({
+            if (choice.use == ProfileUse.CUSTOM) startOwn(model, pages, scope, model.mode) else model.pick(choice.use, scope)
+        }, modifier) { pressed ->
+            Column(Modifier.wiiChannel(selected = pressed || choice.use == now).padding(14.dp), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                Sign(choice.icon, 32.dp, Wii.blue)
+                Label(choice.title, 16.sp, Wii.textStrong, wii = true, lines = 2, align = TextAlign.Center)
+                Label(choice.detail, 12.sp, Wii.muted, lines = 4, align = TextAlign.Center)
             }
+        }
+        if (model.upright) for (choice in choices) Card(choice, Modifier.fillMaxWidth())
+        else Row(Modifier.weight(1f, fill = false).height(IntrinsicSize.Min), Arrangement.spacedBy(14.dp)) {
+            for (choice in choices) Card(choice, Modifier.widthIn(max = 230.dp).weight(1f).fillMaxHeight())
         }
         Label(tr("You can change it whenever you want with the gear on the controller."), 12.sp, Wii.muted, align = TextAlign.Center)
     }

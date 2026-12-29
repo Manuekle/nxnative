@@ -68,7 +68,7 @@ class LinkTest {
     }
 
     @Test fun pairsPlaysAndComesBack() {
-        start("--title", "Test Game", "--tid", "0100152000022000", "--players", "4", "--styles", "0x1f,0x1a", "--every", "2", "--rumble")
+        start("--title", "Test Game", "--tid", "0100152000022000", "--players", "4", "--styles", "0x1f,0x1a", "--holds", "2,1", "--every", "2", "--rumble")
         val outcomes = CopyOnWriteArrayList<PairAttempt.Outcome>()
         val here = Endpoint("127.0.0.1", port)
         val host = java.lang.Long.parseUnsignedLong(Regex("m=([0-9a-f]{16})").find(said)!!.groupValues[1], 16)
@@ -94,11 +94,12 @@ class LinkTest {
         until("what the game takes") { events.any { it is LinkEvent.Game } }
         val info = events.firstNotNullOf { (it as? LinkEvent.Game)?.info }
         assertEquals(0x1fL, info.styles)
+        assertEquals(GameInfo.Hold.SIDEWAYS, info.hold)
         assertEquals(GameInfo.Use.PLAYS, info.use)
         link.push(PadSnapshot.of(setOf(PadButton.A, PadButton.ZL), Vec2(0.5f, 0f), Vec2.ZERO, PadMode.PAIR))
         until("the latency") { events.any { it is LinkEvent.Latency } }
         until("vibration") { rumble.any { m -> m.any { !it.isSilent } } }
-        until("the game to change its mind") { events.any { it is LinkEvent.Game && it.info.styles == 0x1aL } }
+        until("the game to change its mind") { events.any { it is LinkEvent.Game && it.info.styles == 0x1aL && it.info.hold == GameInfo.Hold.UPRIGHT } }
         until("the keys in the game's own words") { "L[ZL]" in said && "R[A]" in said }
         link.pushTouches(listOf(TouchPoint.of(0, 0.5, 0.25), TouchPoint.of(1, 1.0, 1.0)))
         until("the fingers") { "touch 2: 0:(32768,16384) 1:(65535,65535)" in said }

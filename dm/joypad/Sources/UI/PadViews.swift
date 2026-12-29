@@ -365,6 +365,10 @@ struct MiniPad: View {
             sideways(.left)
         case .right:
             sideways(.right)
+        case .leftUp:
+            half(.left)
+        case .rightUp:
+            half(.right)
         }
     }
 

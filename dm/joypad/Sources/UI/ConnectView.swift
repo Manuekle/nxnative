@@ -153,6 +153,8 @@ struct ConnectView: View {
         case .pair: hold = String(localized: "Pair")
         case .left: hold = String(localized: "Left Joy-Con")
         case .right: hold = String(localized: "Right Joy-Con")
+        case .leftUp: hold = String(localized: "Left Joy-Con, upright")
+        case .rightUp: hold = String(localized: "Right Joy-Con, upright")
         }
         guard let players = BuiltInProfile.named(key)?.players else { return hold }
         return players == 1 ? String(localized: "\(hold) · 1 player") : String(localized: "\(hold) · 1 to \(players) players")
@@ -257,8 +259,8 @@ struct ConnectView: View {
                     .foregroundStyle(Wii.muted)
             }
             HStack(spacing: 10) {
-                ForEach(PadMode.allCases) { m in
-                    ModeChannel(mode: m, theme: theme, selected: m == model.profiles.general.mode) { model.profiles.setMode(m, .general) }
+                ForEach(PadMode.choices) { m in
+                    ModeChannel(mode: m, theme: theme, selected: m == model.profiles.general.mode.held(upright: false)) { model.profiles.setMode(m, .general) }
                 }
             }
             WiiHeading("Colors", size: 15)

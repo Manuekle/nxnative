@@ -300,7 +300,7 @@ struct ProfileChooser: View {
                 Text(verbatim: title).font(AppFont.wii(13)).foregroundStyle(Wii.blueText)
                 Text("Which controller do you want?").font(AppFont.wii(20)).foregroundStyle(Wii.textStrong)
             }
-            HStack(spacing: 12) {
+            (model.upright ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))) {
                 ForEach(ControllerChoice.all(scope, model.profiles), id: \.use) { choice in
                     Button { pick(choice.use) } label: { card(choice, recommended: choice.use == now) }
                         .buttonStyle(.plain)
@@ -384,12 +384,9 @@ struct GameProfileView: View {
             .listRowBackground(Color.white)
 
             Section {
-                Picker("Mode", selection: Binding(get: { mode }, set: { new in
+                ModeRows(mode: mode) { new in
                     if model.scope == scope { model.setMode(new) } else { model.profiles.setMode(new, scope) }
-                })) {
-                    ForEach(PadMode.allCases) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented)
                 Toggle(isOn: Binding(get: { settings.follow }, set: { new in
                     model.profiles.set(scope, general: { $0.follow = new }, game: { $0.follow = new })
                 })) { WiiRowLabel("Change by itself when the game asks") }

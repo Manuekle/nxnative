@@ -91,6 +91,10 @@ class AppModel(context: Context, private val phone: Phone) {
         private set
     var mode by mutableStateOf(PadMode.PAIR)
         private set
+    /** The controller the layout editor has open, over whatever is behind it. */
+    var editing by mutableStateOf<PadMode?>(null)
+    /** The screen stands up: an upright Joy-Con is on it. */
+    val upright get() = (editing ?: if (screen == Screen.CONTROLLER) mode else PadMode.PAIR).upright
     /** The controller shows without a game, to try it out. */
     var offline by mutableStateOf(false)
         private set
@@ -435,11 +439,11 @@ class AppModel(context: Context, private val phone: Phone) {
 
     /** The player chose how to hold the phone: kept for this game, whatever the others have. */
     fun choose(new: PadMode) {
-        profiles.setMode(new, scope)
-        val to = active
-        if (to == null || offline) return hold(new)
-        val styles = to.info?.styles ?: 0
-        to.forced = if (styles == 0L || new.fits(styles)) null else new
+        val to = active.takeIf { !offline }
+        val info = to?.info ?: GameInfo()
+        profiles.setMode(if (info.hold == GameInfo.Hold.UPRIGHT) new.held(upright = false) else new, scope)   // upright is the game's wish for now, not the player's
+        if (to == null) return hold(new)
+        to.forced = if (PadMode.following(new, info.styles, info.hold) == new) null else new
         change(new, to)
     }
 
@@ -696,7 +700,7 @@ class AppModel(context: Context, private val phone: Phone) {
             is LinkEvent.Lights -> s.lights = event.lights
             is LinkEvent.Latency -> s.latencyMs = event.ms
             is LinkEvent.Game -> {
-                if (s.info?.styles != event.info.styles) s.forced = null
+                if (s.info?.styles != event.info.styles || s.info?.hold != event.info.hold) s.forced = null
                 s.info = event.info
                 followGame(s)
             }
@@ -732,6 +736,7 @@ class AppModel(context: Context, private val phone: Phone) {
                 PadMode.PAIR -> tr("The game takes a Joy-Con pair now")
                 PadMode.LEFT -> tr("The game takes one Joy-Con now: the left one, held sideways")
                 PadMode.RIGHT -> tr("The game takes one Joy-Con now: the right one, held sideways")
+                PadMode.LEFT_UP, PadMode.RIGHT_UP -> tr("The game wants the Joy-Con upright: stand the phone up")
             })
         }
     }
@@ -739,7 +744,7 @@ class AppModel(context: Context, private val phone: Phone) {
     private fun wantedMode(s: GameSession): PadMode? {
         val settings = profiles.settings(s.gameKey)
         val info = s.info
-        return if (!settings.follow || s.forced != null || info == null) null else PadMode.following(settings.mode, info.styles)
+        return if (!settings.follow || s.forced != null || info == null) null else PadMode.following(settings.mode, info.styles, info.hold)
     }
 
     private fun notPaired(s: GameSession, mac: Long?) {

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,6 +74,10 @@ import kotlin.math.roundToInt
 @Composable
 fun LayoutEditor(model: AppModel, pages: Pages, scope: ProfileScope.Game, mode: PadMode) = BoxWithConstraints(Modifier.fillMaxSize()) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    DisposableEffect(mode) {
+        model.editing = mode
+        onDispose { model.editing = null }
+    }
     val settings = model.profiles.settings(scope)
     val theme = PadTheme.named(settings.theme)
     val size = Sz(maxWidth.value.toDouble(), maxHeight.value.toDouble())
@@ -125,7 +130,7 @@ fun LayoutEditor(model: AppModel, pages: Pages, scope: ProfileScope.Game, mode: 
     })
 
     // The panel between the shells, narrow enough to leave the touch screen area's sides to drag it by
-    Box(Modifier.centeredAt(Pt(layout.statusCenter.x, size.h * 0.42)).width(150.dp).pointerInput(Unit) {}.wiiChannel(radius = 16.dp).padding(10.dp)) {
+    Box(Modifier.centeredAt(if (mode.upright) layout.statusCenter else Pt(layout.statusCenter.x, size.h * 0.42)).width(if (mode.upright) 270.dp else 150.dp).pointerInput(Unit) {}.wiiChannel(radius = 16.dp).padding(10.dp)) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally) {
             val control = layout.controls.firstOrNull { it.id == selected }
             val custom = settings.custom(mode)
@@ -199,7 +204,7 @@ private fun PanelButton(text: String, icon: Icon, primary: Boolean = false, onCl
 /** A key more, where [layout] has room; the player moves it from there. */
 fun newKey(layout: PadLayout, custom: PadCustom): ExtraKey {
     val n = generateSequence(1) { it + 1 }.first { n -> custom.extras.none { it.id == "key$n" } }
-    val sends = when (layout.mode) { PadMode.PAIR -> PadButton.A; PadMode.LEFT -> PadButton.DOWN; PadMode.RIGHT -> PadButton.X }
+    val sends = StickRule.buttons(layout.mode.side ?: Side.RIGHT, layout.mode)[1]   // the one on the right
     val place = layout.freePlace() ?: Place("right", 150.0, 230.0)
     return ExtraKey("key$n", sends = sends.id, side = place.side, x = place.x, up = place.up)
 }

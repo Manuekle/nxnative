@@ -19,7 +19,7 @@ object MotionFrame {
     /**
      * The phone's hardware frame (portrait: x right, y up, z out of the screen) turned into the picture's, as
      * dm/host/motion_fusion.h's motion_phone_to_switch does. [rotation] is the display's, in quarter turns (Surface.ROTATION_*): 1
-     * has the phone's top edge to the left (an iPhone's "landscape right"), 3 to the right; a tablet may have 0 or 2.
+     * has the phone's top edge to the left (an iPhone's "landscape right"), 3 to the right; 0 is a phone that stands up.
      */
     fun phoneToPicture(v: Vec3, rotation: Int) = when (rotation) {
         1 -> Vec3(-v.y, v.x, v.z)
@@ -29,12 +29,12 @@ object MotionFrame {
     }
 
     /**
-     * The picture's frame turned into the upright Joy-Con's. A pair is held upright, faces to the player: the picture's frame as
-     * it is. One Joy-Con is held sideways, the left one turned a quarter counterclockwise and the right one a quarter clockwise:
-     * dm/host/pad_jc1.h's jc1_sideways_vec, undone.
+     * The picture's frame turned into the upright Joy-Con's. A pair is held upright, faces to the player, and so is one Joy-Con on a
+     * phone that stands up: the picture's frame as it is. One held sideways is the left one turned a quarter counterclockwise or the
+     * right one a quarter clockwise: dm/host/pad_jc1.h's jc1_sideways_vec, undone.
      */
     fun pictureToJoyCon(v: Vec3, mode: PadMode) = when (mode) {
-        PadMode.PAIR -> v
+        PadMode.PAIR, PadMode.LEFT_UP, PadMode.RIGHT_UP -> v
         PadMode.LEFT -> Vec3(v.y, -v.x, v.z)
         PadMode.RIGHT -> Vec3(-v.y, v.x, v.z)
     }

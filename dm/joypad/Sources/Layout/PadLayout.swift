@@ -241,6 +241,8 @@ struct PadLayout {
         case .pair: layout = pair(size: size, insets: insets, scale: scale)
         case .left: layout = single(.left, size: size, insets: insets, scale: scale)
         case .right: layout = single(.right, size: size, insets: insets, scale: scale)
+        case .leftUp: layout = standing(.left, size: size, insets: insets, scale: scale)
+        case .rightUp: layout = standing(.right, size: size, insets: insets, scale: scale)
         }
         layout.customize(custom, editing: editing)
         if switcher, let menu = layout.control(for: .menu), case .action(_, let radius) = menu.kind {
@@ -262,11 +264,11 @@ struct PadLayout {
         if let camera = custom.camera {
             let side = camera.side(mode)
             controls.insert(Control(id: "camera", kind: .camera(side, CGSize(width: Self.cameraSize.width * unit, height: Self.cameraSize.height * unit)),
-                                    center: CGPoint(x: size.width / 2, y: size.height * 0.7), side: side), at: 0)
+                                    center: mode.upright ? statusCenter : CGPoint(x: size.width / 2, y: size.height * 0.7), side: side), at: 0)
         }
         if custom.touchScreen {   // first: drawn under the others
             controls.insert(Control(id: "touchscreen", kind: .screen(CGSize(width: Self.screenSize.width * unit, height: Self.screenSize.height * unit)),
-                                    center: CGPoint(x: size.width / 2, y: size.height * 0.46), side: mode == .right ? .right : .left), at: 0)
+                                    center: mode.upright ? statusCenter : CGPoint(x: size.width / 2, y: size.height * 0.46), side: mode.side ?? .left), at: 0)
         }
         /// "A+B": what a key of more than one button presses.
         func names(_ first: String?, _ also: [String]?) -> String {
@@ -282,7 +284,7 @@ struct PadLayout {
             let shape = KeyShape.capsule(CGSize(width: Self.extraSize.width * unit, height: Self.extraSize.height * unit))
             controls.append(Control(id: "extra.\(extra.id)", kind: .key(.extra(extra.id), shape, KeyCap(label: .text(text), latch: extra.latch ?? false, turbo: extra.turbo ?? false, second: second(extra.second))),
                                     center: CGPoint(x: extra.side == "left" ? origin.x + x : size.width - origin.x - x, y: origin.y - CGFloat(extra.up) * unit),
-                                    side: mode == .left ? .left : mode == .right ? .right : extra.side == "left" ? .left : .right))
+                                    side: mode.side ?? (extra.side == "left" ? .left : .right)))
         }
         func cap(_ button: PadButton, _ old: KeyCap) -> KeyCap {
             guard let tweak = custom.buttons[button.rawValue] else { return old }
@@ -335,7 +337,7 @@ struct PadLayout {
     }
 
     /// Where one more key goes: the place nearest the right thumb's buttons that is on the shell and on nothing else, as an
-    /// ExtraKey has it. The middle is left to what is shown there. nil when the controls leave no room.
+    /// ExtraKey has it. The middle, or an upright Joy-Con's top, is left to what is shown there. nil when the controls leave no room.
     func freePlace() -> (side: String, x: Double, up: Double)? {
         guard let thumb = controls.last(where: { if case .cluster = $0.kind { return true } else { return false } })?.center else { return nil }
         let half = CGSize(width: Self.extraSize.width * unit / 2, height: Self.extraSize.height * unit / 2)
@@ -347,7 +349,7 @@ struct PadLayout {
                 for up in stride(from: 0, through: 400, by: 4) {
                     let p = CGPoint(x: side == "left" ? origin.x + CGFloat(x) * unit : size.width - origin.x - CGFloat(x) * unit, y: origin.y - CGFloat(up) * unit)
                     let d = (p.x - thumb.x) * (p.x - thumb.x) + (p.y - thumb.y) * (p.y - thumb.y)
-                    guard d < nearest - 0.001, abs(p.x - size.width / 2) >= 108 + half.width, bodies.contains(where: { $0.holds(p, half: half) }),
+                    guard d < nearest - 0.001, mode.upright ? p.y >= statusCenter.y + 80 + half.height : abs(p.x - size.width / 2) >= 108 + half.width, bodies.contains(where: { $0.holds(p, half: half) }),
                           !controls.contains(where: { !$0.isArea && abs($0.center.x - p.x) < $0.halfSize.width + half.width + gap && abs($0.center.y - p.y) < $0.halfSize.height + half.height + gap })
                     else { continue }
                     nearest = d
@@ -553,5 +555,61 @@ struct PadLayout {
         return PadLayout(key: layoutKey(mode, size, insets, scale), mode: mode, bodies: [body], controls: controls,
                          statusCenter: CGPoint(x: w / 2, y: h * 0.42), statusWidth: max(min(w - 2 * (ox + 300 * u), 220), 110),
                          lightsCenter: CGPoint(x: w / 2, y: band.top + 12), size: size, unit: u, origin: CGPoint(x: ox, y: band.bottom))
+    }
+
+    /// One Joy-Con held upright, the phone standing in one hand: the rail on the side the Joy-Con has it, the stick and the face
+    /// buttons one above the other as on the real one (the right one's stick below, the left one's above), within a thumb's reach
+    /// from the bottom; the shoulders and SL and SR over them, and the status at the top. `x` counts from the middle, away from
+    /// the rail.
+    private static func standing(_ side: Side, size: CGSize, insets: EdgeInsets, scale: CGFloat) -> PadLayout {
+        let w = size.width, h = size.height
+        let edge = shellMargin, rail: CGFloat = 8
+        let shellTop = max(insets.top - 10, shellMargin)   // clear of the notch or the Dynamic Island
+        let shell = CGRect(x: edge, y: shellTop, width: w - 2 * edge, height: h - shellTop - shellMargin)
+        let outer = min(shell.width * 0.3, 130), inner: CGFloat = 40
+        let right = side == .right
+        let body = BodyPiece(id: "body", side: side, rect: shell,
+                             radii: right ? RectangleCornerRadii(topLeading: 18, bottomLeading: inner, bottomTrailing: outer, topTrailing: outer)
+                                          : RectangleCornerRadii(topLeading: outer, bottomLeading: outer, bottomTrailing: inner, topTrailing: 18),
+                             rail: CGRect(x: right ? shell.minX : shell.maxX - rail, y: shell.minY, width: rail, height: shell.height))
+        let top = shellTop + 10, bottom = h - max(insets.bottom, 20) - 16
+        let u = min(unit(w, scale), (shell.width - rail - 16) / 352, (bottom - top) / 748)
+        let away: CGFloat = right ? 1 : -1
+        let middle = w / 2 + away * rail / 2
+        func P(_ x: CGFloat, _ up: CGFloat) -> CGPoint { CGPoint(x: middle + away * x * u, y: bottom - up * u) }
+        let shoulder = KeyShape.capsule(CGSize(width: 150 * u, height: 46 * u))
+        let railKey = KeyShape.capsule(CGSize(width: 96 * u, height: 38 * u))
+        let small = KeyShape.circle(17 * u)
+        let mode: PadMode = right ? .rightUp : .leftUp
+        func face(_ labels: [KeyLabel]) -> Cluster { Cluster(keys: StickRule.buttons(side, mode), labels: labels, gap: 50 * u, keyRadius: 29 * u, comboHalfAngle: 10) }
+        var controls: [Control]
+        if right {
+            controls = [
+                .makeStick(.right, ring: 64 * u, knob: 33 * u, at: P(0, 138)),
+                .makeCluster("face", face([.text("X"), .text("A"), .text("B"), .text("Y")]), side: .right, at: P(0, 302)),
+                .makeKey(.r, shoulder, .text("R"), at: P(-84, 418)),
+                .makeKey(.zr, shoulder, .text("ZR"), at: P(84, 418)),
+                .makeKey(.rightSL, railKey, .text("SL"), at: P(-110, 474)),
+                .makeKey(.rightSR, railKey, .text("SR"), at: P(110, 474)),
+                .makeKey(.plus, small, .symbol("plus"), at: P(0, 474)),
+                .makeKey(.home, small, .symbol("house.fill"), at: P(130, 26)),
+            ]
+        } else {
+            controls = [
+                .makeStick(.left, ring: 64 * u, knob: 33 * u, at: P(0, 317)),
+                .makeCluster("face", face(arrows), side: .left, at: P(0, 153)),
+                .makeKey(.l, shoulder, .text("L"), at: P(-84, 418)),
+                .makeKey(.zl, shoulder, .text("ZL"), at: P(84, 418)),
+                .makeKey(.leftSL, railKey, .text("SL"), at: P(-110, 474)),
+                .makeKey(.leftSR, railKey, .text("SR"), at: P(110, 474)),
+                .makeKey(.minus, small, .symbol("minus"), at: P(0, 474)),
+                .makeKey(.capture, .square(30 * u), .symbol("circle.fill"), at: P(130, 26)),
+            ]
+        }
+        controls.append(.makeAction(.lock, radius: 24 * u, side: side, at: P(-130, 26)))
+        controls.append(.makeAction(.menu, radius: 20, side: side, at: P(0, 26)))
+        return PadLayout(key: layoutKey(mode, size, insets, scale), mode: mode, bodies: [body], controls: controls,
+                         statusCenter: CGPoint(x: middle, y: (top + 24 + bottom - 505 * u) / 2), statusWidth: min(w - 80, 260),
+                         lightsCenter: CGPoint(x: middle, y: top + 12), size: size, unit: u, origin: CGPoint(x: edge + 8, y: bottom))
     }
 }

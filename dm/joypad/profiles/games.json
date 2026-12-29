@@ -89,7 +89,9 @@
       "labels": {
         "pair": { "a": "OK", "b": "Back" },
         "left": { "down": "OK", "left": "Back" },
-        "right": { "x": "OK", "a": "Back" }
+        "right": { "x": "OK", "a": "Back" },
+        "leftUp": { "right": "OK", "down": "Back" },
+        "rightUp": { "a": "OK", "b": "Back" }
       }
     }
   ]

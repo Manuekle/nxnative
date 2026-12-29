@@ -207,7 +207,7 @@ static inline size_t nxpd_welcome(uint8_t *out, uint32_t seq, int player, uint8_
 static inline size_t nxpd_game(uint8_t *out, uint32_t seq, const dm_game_players *g, int phones, int use) {
     size_t n = nxpd_header(out, NXPD_GAME, seq);
     out[n++] = g->slots; out[n++] = g->wanted; out[n++] = g->playing; out[n++] = (uint8_t)phones; out[n++] = (uint8_t)use;
-    out[n++] = 0; nxpd_put16(out + n, 0); n += 2;
+    out[n++] = g->hold; nxpd_put16(out + n, 0); n += 2;
     nxpd_put32(out + n, g->styles);
     return n + 4;
 }

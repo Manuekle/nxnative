@@ -10,30 +10,53 @@ enum Side: Int, CaseIterable, Sendable {
     var id: String { self == .left ? "left" : "right" }
 }
 
-/// How the phone is held: both Joy-Cons at once, or one of them on its own, sideways.
+/// How the phone is held: both Joy-Cons at once, or one of them on its own, sideways across the phone or upright, the phone
+/// standing up in one hand.
 enum PadMode: String, CaseIterable, Codable, Identifiable, Sendable {
     case pair
     case left
     case right
+    case leftUp
+    case rightUp
+
+    /// The ones to choose from; a single Joy-Con is upright or not by a switch of its own.
+    static let choices: [PadMode] = [.pair, .left, .right]
 
     var id: String { rawValue }
 
+    /// The Joy-Con that is on its own; nil for a pair.
+    var side: Side? {
+        switch self {
+        case .pair: return nil
+        case .left, .leftUp: return .left
+        case .right, .rightUp: return .right
+        }
+    }
+
+    /// One Joy-Con held upright: the screen stands up too, and the picture's frame is the Joy-Con's own.
+    var upright: Bool { self == .leftUp || self == .rightUp }
+
+    /// The same Joy-Con held upright or sideways; a pair stays one.
+    func held(upright: Bool) -> PadMode {
+        switch side {
+        case .left?: return upright ? .leftUp : .left
+        case .right?: return upright ? .rightUp : .right
+        case nil: return self
+        }
+    }
+
     /// The Joy-Cons this mode stands for, as the host's dm_joy_attach counts them: bit 0 the left one, bit 1 the right one.
     var sides: UInt8 {
-        switch self {
-        case .pair: return 0b11
-        case .left: return 0b01
-        case .right: return 0b10
+        switch side {
+        case nil: return 0b11
+        case .left?: return 0b01
+        case .right?: return 0b10
         }
     }
 
     /// Whether the Joy-Con(s) of this mode have the button.
     func has(_ button: PadButton) -> Bool {
-        switch self {
-        case .pair: return true
-        case .left: return button.side == .left
-        case .right: return button.side == .right
-        }
+        side == nil || button.side == side
     }
 }
 
@@ -121,7 +144,7 @@ enum PadKey: Hashable, Sendable {
 }
 
 /// What the fingers on the screen hold right now, in the frame of the picture the phone draws:
-/// sticks run from -1 to 1 with y up. In a single-Joy-Con mode that frame is the sideways Joy-Con's.
+/// sticks run from -1 to 1 with y up. For one Joy-Con that frame is the one it is held in, sideways or upright.
 struct InputFrame: Equatable, Sendable {
     var keys: Set<PadKey> = []
     var leftStick: CGVector = .zero

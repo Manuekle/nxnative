@@ -1,46 +1,68 @@
 package io.github.nxnative.pad.model
 
+import io.github.nxnative.pad.link.GameInfo
+
 /** Which Joy-Con a control or a button belongs to. */
 enum class Side(
     /** Its name in a profile (Profiles.kt, `sticks`). */
     val id: String,
 ) { LEFT("left"), RIGHT("right") }
 
-/** How the phone is held: both Joy-Cons at once, or one of them on its own, sideways. */
+/**
+ * How the phone is held: both Joy-Cons at once, or one of them on its own, sideways across the phone or upright, the phone standing up
+ * in one hand.
+ */
 enum class PadMode(val id: String, private val english: String) {
     PAIR("pair", "Pair"),
     LEFT("left", "Left Joy-Con"),
-    RIGHT("right", "Right Joy-Con");
+    RIGHT("right", "Right Joy-Con"),
+    LEFT_UP("leftUp", "Left Joy-Con, upright"),
+    RIGHT_UP("rightUp", "Right Joy-Con, upright");
 
     val title get() = tr(english)
 
+    /** The Joy-Con that is on its own; null for a pair. */
+    val side: Side? get() = when (this) { PAIR -> null; LEFT, LEFT_UP -> Side.LEFT; RIGHT, RIGHT_UP -> Side.RIGHT }
+
+    /** One Joy-Con held upright: the screen stands up too, and the picture's frame is the Joy-Con's own. */
+    val upright: Boolean get() = this == LEFT_UP || this == RIGHT_UP
+
+    /** The same Joy-Con held upright or sideways; a pair stays one. */
+    fun held(upright: Boolean) = when (side) {
+        Side.LEFT -> if (upright) LEFT_UP else LEFT
+        Side.RIGHT -> if (upright) RIGHT_UP else RIGHT
+        null -> this
+    }
+
     /** The Joy-Cons this mode stands for, as the host's dm_joy_attach counts them: bit 0 the left one, bit 1 the right one. */
-    val sides: Int get() = when (this) { PAIR -> 0b11; LEFT -> 0b01; RIGHT -> 0b10 }
+    val sides: Int get() = when (side) { null -> 0b11; Side.LEFT -> 0b01; Side.RIGHT -> 0b10 }
 
     /** Whether the Joy-Con(s) of this mode have the button. */
-    fun has(button: PadButton) = when (this) {
-        PAIR -> true
-        LEFT -> button.side == Side.LEFT
-        RIGHT -> button.side == Side.RIGHT
-    }
+    fun has(button: PadButton) = side == null || button.side == side
 
     /**
      * Which controllers a game takes, as nn::hid::NpadStyleTag bits: 0 Pro Controller, 1 Handheld, 2 a Joy-Con pair, 3 a left
      * Joy-Con alone, 4 a right one alone. The host gives a pair as either of the first and the third.
      */
-    fun fits(styles: Long) = when (this) {
-        PAIR -> styles and 0b00101L != 0L
-        LEFT -> styles and 0b01000L != 0L
-        RIGHT -> styles and 0b10000L != 0L
+    fun fits(styles: Long) = when (side) {
+        null -> styles and 0b00101L != 0L
+        Side.LEFT -> styles and 0b01000L != 0L
+        Side.RIGHT -> styles and 0b10000L != 0L
     }
 
     companion object {
+        /** The ones to choose from; a single Joy-Con is upright or not by a switch of its own. */
+        val choices = listOf(PAIR, LEFT, RIGHT)
+
         fun of(id: String?): PadMode? = entries.firstOrNull { it.id == id }
 
-        /** How to hold the phone for a game that takes [styles] now (0: not known): as preferred while that fits. */
-        fun following(preferred: PadMode, styles: Long): PadMode {
-            if (styles == 0L || preferred.fits(styles)) return preferred
-            return listOf(PAIR, RIGHT, LEFT).firstOrNull { it.fits(styles) } ?: preferred
+        /**
+         * How to hold the phone for a game that takes [styles] now (0: not known) and wants a Joy-Con on its own held as [hold] says:
+         * as preferred while that fits.
+         */
+        fun following(preferred: PadMode, styles: Long, hold: GameInfo.Hold): PadMode {
+            val fits = if (styles == 0L || preferred.fits(styles)) preferred else listOf(PAIR, RIGHT, LEFT).firstOrNull { it.fits(styles) } ?: preferred
+            return if (hold == GameInfo.Hold.UNKNOWN) fits else fits.held(upright = hold == GameInfo.Hold.UPRIGHT)
         }
     }
 }

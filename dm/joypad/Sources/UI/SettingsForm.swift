@@ -187,12 +187,7 @@ struct MenuSheet: View {
                 }
 
                 Section {
-                    Picker("Mode", selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
-                        ForEach(PadMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    ModeRows(mode: model.mode) { model.setMode($0) }
                     if model.scope != .general {
                         NavigationLink {
                             GameProfileView(scope: model.scope, playing: true)
@@ -290,6 +285,24 @@ extension PadMode {
         case .pair: return "Pair"
         case .left: return "Left Joy-Con"
         case .right: return "Right Joy-Con"
+        case .leftUp: return "Left Joy-Con, upright"
+        case .rightUp: return "Right Joy-Con, upright"
+        }
+    }
+}
+
+/// Rows of a form: which Joy-Cons the phone stands for, and whether one on its own is held upright.
+struct ModeRows: View {
+    let mode: PadMode
+    let onPick: (PadMode) -> Void
+
+    var body: some View {
+        Picker("Mode", selection: Binding(get: { mode.held(upright: false) }, set: { onPick($0.held(upright: mode.upright)) })) {
+            ForEach(PadMode.choices) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        if mode.side != nil {
+            Toggle(isOn: Binding(get: { mode.upright }, set: { onPick(mode.held(upright: $0)) })) { WiiRowLabel("Upright, with the phone standing up") }
         }
     }
 }

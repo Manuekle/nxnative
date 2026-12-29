@@ -45,14 +45,16 @@ struct LayoutEditor: View {
                         .position(control.center)
                 }
                 panel(layout, custom)
-                    .frame(width: 150)   // the touch screen area's sides stay free to drag it by
-                    .position(x: layout.statusCenter.x, y: geo.size.height * 0.42)
+                    .frame(width: mode.upright ? 270 : 150)   // the touch screen area's sides stay free to drag it by
+                    .position(x: layout.statusCenter.x, y: mode.upright ? layout.statusCenter.y : geo.size.height * 0.42)
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .ignoresSafeArea()
         .defersSystemGestures(on: .all)
         .statusBarHidden(true)
+        .onAppear { model.editing = mode }
+        .onDisappear { model.editing = nil }
         .sheet(item: $options) { target in
             switch target {
             case .stick(let side): StickRuleView(scope: scope, mode: mode, side: side)
@@ -156,7 +158,7 @@ struct LayoutEditor: View {
     private func addKey(_ layout: PadLayout, _ custom: PadCustom, shift: Bool = false) {
         var n = 1
         while custom.extras.contains(where: { $0.id == "key\(n)" }) { n += 1 }
-        let sends: PadButton = mode == .left ? .down : mode == .right ? .x : .a
+        let sends = StickRule.buttons(mode.side ?? .right, mode)[1]   // the one on the right
         let place = layout.freePlace() ?? (side: "right", x: 150, up: 230)
         let extra = ExtraKey(id: "key\(n)", sends: sends.rawValue, shift: shift ? true : nil, side: place.side, x: place.x, up: place.up)
         model.profiles.setExtras(key, title: title, mode: mode, custom.extras + [extra])

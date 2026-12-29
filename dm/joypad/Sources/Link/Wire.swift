@@ -196,9 +196,9 @@ enum Wire {
             return .challenge(host: host, nonce: nonce)
         case .game:
             guard let slots = r.u8(), let wanted = r.u8(), let playing = r.u8(), let phones = r.u8(), let use = r.u8(),
-                  r.bytes(3) != nil, let styles = r.u32() else { return nil }
+                  let hold = r.u8(), r.bytes(2) != nil, let styles = r.u32() else { return nil }
             return .game(GameInfo(slots: Int(slots), wanted: Int(wanted), playing: Int(playing), phones: Int(phones),
-                                  use: GameInfo.Use(rawValue: use) ?? .unused, styles: styles))
+                                  use: GameInfo.Use(rawValue: use) ?? .unused, styles: styles, hold: GameInfo.Hold(rawValue: hold) ?? .unknown))
         case .hello, .input, .bye, .ping, .pair, .touch:
             return nil
         }
@@ -285,7 +285,8 @@ struct PadSnapshot: Equatable, Sendable {
 
 extension PadSnapshot {
     /// What the keys send, as the Joy-Cons report it: each one's NpadButtons, and its stick in the upright Joy-Con's frame.
-    /// A Joy-Con drawn sideways has its stick turned back a quarter (dm/host/pad_jc1.h's jc1_sideways_stick, undone).
+    /// A Joy-Con drawn sideways has its stick turned back a quarter (dm/host/pad_jc1.h's jc1_sideways_stick, undone); an
+    /// upright one has it as it is.
     init(buttons: Set<PadButton>, leftStick: CGVector, rightStick: CGVector, mode: PadMode) {
         self.init()
         for button in buttons {
@@ -302,6 +303,10 @@ extension PadSnapshot {
             self.leftStick = StickValue(CGVector(dx: leftStick.dy, dy: -leftStick.dx))
         case .right:
             self.rightStick = StickValue(CGVector(dx: -rightStick.dy, dy: rightStick.dx))
+        case .leftUp:
+            self.leftStick = StickValue(leftStick)
+        case .rightUp:
+            self.rightStick = StickValue(rightStick)
         }
     }
 }
@@ -316,6 +321,14 @@ struct GameInfo: Equatable, Sendable {
         case feedsFirst = 2
     }
 
+    /// How the game wants a Joy-Con on its own held (nn::hid::SetNpadJoyHoldType).
+    enum Hold: UInt8, Sendable {
+        /// It has not said, or its host is from before hosts told.
+        case unknown = 0
+        case upright = 1
+        case sideways = 2
+    }
+
     /// Players the game supports, 0 while it has not said.
     var slots = 0
     /// Players its controller screen last asked for, 0 for none.
@@ -327,6 +340,7 @@ struct GameInfo: Equatable, Sendable {
     var use = Use.plays
     /// The controllers it takes now, nn::hid::NpadStyleTag bits; 0 while it has not said.
     var styles: UInt32 = 0
+    var hold = Hold.unknown
 }
 
 /// One six-axis sample in the upright frame of the Joy-Con(s) the phone stands for:

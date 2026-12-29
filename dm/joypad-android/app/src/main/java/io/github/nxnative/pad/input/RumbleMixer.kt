@@ -37,7 +37,7 @@ class RumbleMixer {
     fun mix(motors: List<Vibration>, mode: PadMode, time: Double): Output {
         var al = 0.0; var ah = 0.0; var fl = 160.0; var fh = 320.0
         motors.forEachIndexed { i, m ->
-            if (mode == PadMode.LEFT && i != 0 || mode == PadMode.RIGHT && i != 1) return@forEachIndexed
+            if (mode.side != null && i != mode.side?.ordinal) return@forEachIndexed
             val l = amplitude(m.ampLow); val h = amplitude(m.ampHigh)
             if (l > al) { al = l; fl = frequency(m.freqLow, 160.0) }
             if (h > ah) { ah = h; fh = frequency(m.freqHigh, 320.0) }

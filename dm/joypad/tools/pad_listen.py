@@ -7,11 +7,12 @@ pings and prints what it holds on one line: each Joy-Con's buttons and stick, Ho
 and a line for every change of the fingers on the touch screen area.
 
     python3 dm/joypad/tools/pad_listen.py [--port 48620] [--title "Test game"] [--tid TITLE_ID] [--players N] [--styles LIST]
-                                          [--rumble] [--state FILE]
+                                          [--holds LIST] [--rumble] [--state FILE]
 
 --tid makes it a game the phone has a profile for (0100152000022000 is Mario Kart 8 Deluxe). --styles is what controllers the game
 takes, as nn::hid::NpadStyleTag bits, sent to the phone in GAME: several, separated by commas, take turns every --every seconds
-(0x1f,0x6,0x1a: anything, then only a pair, then one Joy-Con), so the phone can be seen following them. --players is how many it takes,
+(0x1f,0x6,0x1a: anything, then only a pair, then one Joy-Con), so the phone can be seen following them. --holds is how it
+wants a single Joy-Con held, 1 upright or 2 sideways (0, the default: it has not said), taking turns with --styles. --players is how many it takes,
 and --use 0 tells the phone that the game has no place for it.
 
 The pairing lasts as long as the script runs, unless --state names a file that keeps this stand-in's ID and its paired phones (not the
@@ -92,12 +93,14 @@ def main():
     ap.add_argument('--tid', default='0000000000000000', help='the title ID it advertises (16 hex digits)')
     ap.add_argument('--players', type=int, default=0, help='the players it takes, 1 to 8 (0: it does not say)')
     ap.add_argument('--styles', default='', help='the controllers it takes, as style bits (0x1f); several take turns')
+    ap.add_argument('--holds', default='', help='how it wants a Joy-Con on its own held, 1 upright or 2 sideways; several take turns with --styles')
     ap.add_argument('--every', type=float, default=8, help='seconds each of --styles lasts')
     ap.add_argument('--use', type=int, default=1, choices=(0, 1, 2), help='whether the game uses this phone: 0 no, 1 yes, 2 as player 1 too')
     ap.add_argument('--state', help='a file that keeps this stand-in\'s ID and paired phones across runs')
     ap.add_argument('--hidden', action='store_true', help='do not advertise it on the network (a phone needs its address)')
     args = ap.parse_args()
     styles = [int(x, 0) for x in args.styles.split(',') if x.strip()]
+    holds = [int(x) for x in args.holds.split(',') if x.strip()] or [0]
 
     host_id = secrets.randbits(64) or 1
     paired = {}   # client -> (key, name)
@@ -261,11 +264,12 @@ def main():
                 print('\ncontroller gone: 1 s without a packet')
                 peer = None
             if peer and (styles or args.players or args.use != 1):   # GAME: on a change and every 2 s
-                game = (args.players, styles[int((now - began) / args.every) % len(styles)] if styles else 0)
+                turn = int((now - began) / args.every)
+                game = (args.players, styles[turn % len(styles)] if styles else 0, holds[turn % len(holds)])
                 if game != game_was or now - game_sent >= 2:
                     if game != game_was and styles:
-                        print(f'\nthe game takes styles {game[1]:#x} now')
-                    send(GAME, struct.pack('<BBBBBxHI', game[0], 0, 1, 1, args.use, 0, game[1]))
+                        print(f'\nthe game takes styles {game[1]:#x} now, a Joy-Con held ' + ('as it is', 'upright', 'sideways')[game[2]])
+                    send(GAME, struct.pack('<BBBBBBHI', game[0], 0, 1, 1, args.use, game[2], 0, game[1]))
                     game_sent, game_was = now, game
             if peer and args.rumble:
                 if rumble_amp > 0 and now - rumble_sent >= 0.1:

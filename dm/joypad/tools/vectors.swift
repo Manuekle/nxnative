@@ -36,7 +36,11 @@ let builtIn = BuiltInProfile.load(try! Data(contentsOf: URL(fileURLWithPath: Com
 var out: Json = ["about": "Written by dm/joypad/tools/vectors.sh from the iPhone app's code; checked by the Android app's ParityTest.kt."]
 
 // Layouts: an iPhone SE, 17 and Pro Max, and a wide Android phone; every mode; plain, with each game's profile, and changed by a player
-let screens: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [(667, 375, 0, 0, 0), (874, 402, 62, 62, 20), (956, 440, 62, 62, 20), (915, 412, 32, 0, 24)]
+let screens: [(CGFloat, CGFloat, EdgeInsets)] = [(667, 375, EdgeInsets()), (874, 402, EdgeInsets(top: 0, leading: 62, bottom: 20, trailing: 62)),
+                                                 (956, 440, EdgeInsets(top: 0, leading: 62, bottom: 20, trailing: 62)), (915, 412, EdgeInsets(top: 0, leading: 32, bottom: 24, trailing: 0))]
+// The same phones standing up, for one Joy-Con held upright
+let standing: [(CGFloat, CGFloat, EdgeInsets)] = [(375, 667, EdgeInsets()), (402, 874, EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0)),
+                                                  (440, 956, EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0)), (412, 915, EdgeInsets(top: 32, leading: 0, bottom: 24, trailing: 0))]
 var player = GameProfile()
 player.layout["pair"] = ["cluster.face": ControlTweak(dx: -20, dy: 10, scale: 1.2), "key.capture": ControlTweak(hidden: true),
                          "stick.left": ControlTweak(dx: -900, dy: 900, scale: 0.8), "action.menu": ControlTweak(hidden: true)]
@@ -57,18 +61,24 @@ player.extras["right"]![0].second = "b"
 player.sticks = ["pair": ["left": StickRule(up: "a", full: "b", reach: 0.6, keep: true), "right": StickRule(axis: .x)], "right": ["right": StickRule(left: "zr", four: true)]]
 player.camera = ["pair": CameraArea(sensitivity: 1.6, flipY: true), "right": CameraArea()]
 player.layout["pair"]!["camera"] = ControlTweak(dx: 70, dy: 6, scale: 0.8)
-player.lock = ["right": "a", "left": ""]
+player.lock = ["right": "a", "left": "", "rightUp": "zr"]
+player.layout["rightUp"] = ["cluster.face": ControlTweak(dx: 10, dy: -8, scale: 1.1), "key.home": ControlTweak(hidden: true)]
+player.buttons["rightUp"] = ["a": ButtonTweak(sends: "b")]
+player.extras["leftUp"] = [ExtraKey(id: "up", sends: "l", side: "right", x: 40, up: 230)]
+player.touchScreen["leftUp"] = true
+player.camera["rightUp"] = CameraArea()
 player.use = .custom
 player.scale = 1.15
 player.deadzone = 0.2
 player.steady = 0.3
 var layouts: [Json] = []
-for (w, h, leading, trailing, bottom) in screens {
+for i in screens.indices {
     for mode in PadMode.allCases {
+        let (w, h, insets) = (mode.upright ? standing : screens)[i]
         for (label, game, mine) in [("plain", nil, nil), ("mk8", "0100152000022000", nil), ("mk8 mine", "0100152000022000", player)] as [(String, String?, GameProfile?)] {
             let s = PadSettings.resolve(general: PadSettings(), builtIn: game.flatMap { BuiltInProfile.named($0, in: builtIn) }, player: mine)
             for editing in [false, true] where !editing || label == "mk8 mine" {
-                let layout = PadLayout.make(mode: mode, size: CGSize(width: w, height: h), insets: EdgeInsets(top: 0, leading: leading, bottom: bottom, trailing: trailing),
+                let layout = PadLayout.make(mode: mode, size: CGSize(width: w, height: h), insets: insets,
                                             scale: CGFloat(s.scale), switcher: label == "plain", custom: s.custom(mode), editing: editing)
                 var hits: [Json] = []
                 for px in stride(from: CGFloat(20), to: w, by: 47) {
@@ -79,8 +89,8 @@ for (w, h, leading, trailing, bottom) in screens {
                         if !keys.isEmpty || !c.isEmpty { hits.append(["x": r(px), "y": r(py), "keys": keys, "control": c]) }
                     }
                 }
-                layouts.append(["profile": label, "mode": mode.rawValue, "editing": editing, "width": r(w), "height": r(h), "leading": r(leading), "trailing": r(trailing),
-                                "bottom": r(bottom), "unit": r(layout.unit), "status": [r(layout.statusCenter.x), r(layout.statusCenter.y), r(layout.statusWidth)],
+                layouts.append(["profile": label, "mode": mode.rawValue, "editing": editing, "width": r(w), "height": r(h), "top": r(insets.top), "leading": r(insets.leading),
+                                "trailing": r(insets.trailing), "bottom": r(insets.bottom), "unit": r(layout.unit), "status": [r(layout.statusCenter.x), r(layout.statusCenter.y), r(layout.statusWidth)],
                                 "lights": [r(layout.lightsCenter.x), r(layout.lightsCenter.y)],
                                 "bodies": layout.bodies.map { [r($0.rect.minX), r($0.rect.minY), r($0.rect.width), r($0.rect.height), r($0.rail.minX), r($0.rail.width),
                                                                r($0.radii.topLeading), r($0.radii.bottomLeading), r($0.radii.bottomTrailing), r($0.radii.topTrailing)] },
@@ -133,7 +143,11 @@ old.extras = ["right": [auto, ExtraKey(id: "key1", sends: "zr", side: "left", x:
 old.layout = ["right": ["extra.auto": ControlTweak(scale: 1.2), "key.r": ControlTweak(scale: 1.1)], "left": ["extra.auto": ControlTweak(scale: 1.2)]]
 out["upToDate"] = ["extras": old.upToDate.extras.mapValues { $0.map(\.id) }, "layout": old.upToDate.layout.mapValues { $0.keys.sorted() }] as Json
 out["following"] = [UInt32(0), 0x1f, 0x7, 0x3, 0x6, 0x1a, 0x3f, 0x8, 0x10, 0x20, 0x2].flatMap { styles in
-    PadMode.allCases.map { ["styles": Int(styles), "preferred": $0.rawValue, "mode": PadMode.following($0, styles: styles).rawValue] as Json }
+    PadMode.allCases.flatMap { mode in
+        [GameInfo.Hold.unknown, .upright, .sideways].map { hold -> Json in
+            ["styles": Int(styles), "hold": Int(hold.rawValue), "preferred": mode.rawValue, "mode": PadMode.following(mode, styles: styles, hold: hold).rawValue]
+        }
+    }
 }
 
 // Key mapping: a script of pressed sets on Mario Kart's sideways Joy-Con and on the player's pair
@@ -175,7 +189,7 @@ for degrees in stride(from: 0.0, to: 360, by: 20) {
 let rules: [(StickRule, PadMode)] = [(StickRule(), .pair), (StickRule(axis: .x), .pair), (StickRule(axis: .y, full: "ls"), .left), (StickRule(up: "zr"), .right),
                                      (StickRule(up: "up", down: "down", left: "left", right: "right"), .pair),
                                      (StickRule(up: "x", down: "b", left: "y", right: "a", full: "zr", four: true, reach: 0.7), .right),
-                                     (StickRule(left: "a", four: true, reach: 0.05), .left)]
+                                     (StickRule(left: "a", four: true, reach: 0.05), .left), (StickRule(up: "a", full: "zl"), .leftUp)]
 out["stickRules"] = rules.map { rule, mode -> Json in
     ["rule": try! JSONSerialization.jsonObject(with: JSONEncoder().encode(rule)), "mode": mode.rawValue, "out": tilts.map { v -> Json in
         let (stick, buttons) = rule.apply(v, mode: mode)
@@ -222,9 +236,9 @@ out["shake"] = stride(from: 0.0, to: 0.6, by: 0.01).map { x -> [Double] in
     return [r(x), r(Double(o.acc)), r(Double(o.rot))]
 }
 out["motion"] = PadMode.allCases.flatMap { mode in
-    [true, false].map { right -> Json in
-        let v = MotionFrame.pictureToJoyCon(MotionFrame.phoneToPicture(SIMD3(1, 2, 3), landscapeRight: right), mode)
-        return ["mode": mode.rawValue, "landscapeRight": right, "out": [Double(v.x), Double(v.y), Double(v.z)]]
+    (0..<4).map { rotation -> Json in
+        let v = MotionFrame.pictureToJoyCon(MotionFrame.phoneToPicture(SIMD3(1, 2, 3), rotation: rotation), mode)
+        return ["mode": mode.rawValue, "rotation": rotation, "out": [Double(v.x), Double(v.y), Double(v.z)]]
     }
 }
 
