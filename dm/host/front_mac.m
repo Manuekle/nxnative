@@ -183,6 +183,7 @@ int front_screen_settling(void) {
 // CAMetalDisplayLink (mode 0, or the 120 Hz link for framegen/VRR), avoiding both the fixed-60 Hz link's extra refresh of latency and mid-gameplay mode switches; DM_SCREEN_MATCH=1
 // switches to fixed 60 Hz for comparison runs. A variable-refresh screen with a fixed-rate mode at 120 Hz or higher (e.g. 240 → 120 Hz), one at another rate (e.g. 144 Hz), or one
 // with DM_PRESENT_LINK=1 still switches to a fixed-rate mode (docs/reference/frame-rate.md)
+// A fixed-rate screen slower than the game with no such mode of its size (a TV at 4K 30 Hz) takes a smaller one of the same shape instead (front_mac_slow_better)
 static NSWindow *g_win; static _Atomic int g_match_want;   // the game's window; the frame rate to match (0 = not known yet), written by the present thread only
 // A switch reconfigures every screen, and with several screens (a DisplayLink one among them) that moved the fullscreen window off the switched screen and back: each move
 // switched the screen back and then again, 18 times in a minute, until two of three screens lost their signal and the Dock and Finder stopped answering (LNPANDY/NX2Apple#1085).
@@ -319,6 +320,28 @@ static void screen_match_restore(int on_it, int undone) {   // main thread: the 
     CGDisplayModeRelease(g_match_orig); g_match_orig = NULL; g_match_pick = 0; g_match_pick_vrr = 0;
     if (undone) g_match_undone = CACurrentMediaTime();
 }
+// The connected screens, one line each, when the game is in fullscreen and they are not as last logged: size, rate, and what mirrors what. A TV that mirrors a faster screen
+// keeps its own rate and shows only the pictures it has time for, which this host cannot change: the line says what to do. Main thread
+static void screens_log(int want) {
+    static char last[1024]; char now[1024] = ""; size_t n = 0;
+    CGDirectDisplayID ids[16]; uint32_t count = 0;
+    if (CGGetOnlineDisplayList(16, ids, &count) != kCGErrorSuccess) return;
+    double slow = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        CGDisplayModeRef m = CGDisplayCopyDisplayMode(ids[i]); if (!m) continue;
+        CGDirectDisplayID of = CGDisplayMirrorsDisplay(ids[i]); double hz = mode_hz(m); char mirrors[48] = "";
+        if (of != kCGNullDirectDisplay) { snprintf(mirrors, sizeof mirrors, ", mirrors screen %u", of); if (front_mac_screen_slow(hz, want)) slow = hz; }
+        int k = snprintf(now + n, sizeof now - n, "%sscreen %u (%s%s) %zux%zu at %.2f Hz", n ? "; " : "", ids[i], CGDisplayIsBuiltin(ids[i]) ? "built-in" : "external", mirrors,
+                         CGDisplayModeGetPixelWidth(m), CGDisplayModeGetPixelHeight(m), hz);
+        CGDisplayModeRelease(m);
+        if (k < 0 || (size_t)k >= sizeof now - n) break;
+        n += (size_t)k;
+    }
+    if (!n || !strcmp(now, last)) return;
+    strlcpy(last, now, sizeof last);
+    LOG("front end: %s", now);
+    if (slow > 0) LOG("front end: a mirrored screen runs at %.0f Hz, below the game's %d fps: it skips pictures (System Settings > Displays: a 60 Hz mode for it, such as 1080p, or extend instead of mirroring)", slow, want);
+}
 static void screen_match_apply(void);
 static void screen_match_once(void) {   // screen_match_apply's work, never entered twice at once
     static int match = -1;
@@ -338,6 +361,7 @@ static void screen_match_once(void) {   // screen_match_apply's work, never ente
         if (g_match_bounced && full) LOG("front end: the screen's rate is matched again for %d fps", want);
         last_want = want; g_match_undone = 0; g_match_bounces = 0; g_match_bounced = 0;
     }
+    if (full && want > 0) screens_log(want);
     if (off || g_match_bounced || !full || want <= 0 || !scr) return;
     CGDisplayModeRef cur = CGDisplayCopyDisplayMode(id);
     if (!cur) return;
@@ -380,6 +404,16 @@ static void screen_match_once(void) {   // screen_match_apply's work, never ente
         // on a variable-refresh screen only a fixed-rate mode: not the current one, nor one at its rate (the variable mode at the screen's top rate)
         if (vrr && (CGDisplayModeGetIODisplayModeID(m) == cur_id || (hz > 0 && fabs(r - hz) < 0.5))) continue;
         if (hz_multiple(r, want) && r > pick_hz) { pick = m; pick_hz = r; }
+    }
+    if (!pick && !vrr && front_mac_screen_slow(hz, want)) {   // a TV at 4K 30 Hz: a smaller mode that keeps up with the game
+        size_t bw = 0, bh = 0;
+        for (CFIndex i = 0; modes && i < CFArrayGetCount(modes); i++) {
+            CGDisplayModeRef m = (CGDisplayModeRef)CFArrayGetValueAtIndex(modes, i); double r = mode_hz(m);
+            size_t mw = CGDisplayModeGetPixelWidth(m), mh = CGDisplayModeGetPixelHeight(m);
+            if (!CGDisplayModeIsUsableForDesktopGUI(m) || !hz_multiple(r, want) || !front_mac_slow_better((int)pw, (int)ph, (int)mw, (int)mh, r, (int)bw, (int)bh, pick_hz)) continue;
+            pick = m; pick_hz = r; bw = mw; bh = mh;
+        }
+        if (pick) LOG("front end: screen at %.0f Hz is slower than the game's %d fps and has no faster mode of %zux%zu: it takes %zux%zu", hz, want, pw, ph, bw, bh);
     }
     if (front_mac_keep_vrr(match, vrr, want, (int)round(pick_hz), mtl_link_vrr_120_hz(g_screen_fps))) {
         if (kept_id != id || kept_hz != g_screen_fps) {
