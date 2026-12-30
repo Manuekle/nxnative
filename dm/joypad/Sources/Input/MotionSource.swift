@@ -28,6 +28,7 @@ final class MotionSource: @unchecked Sendable {
     private var rotation = 1
     private var mode: PadMode = .pair
     private var shaker = Shaker()
+    private var wings: Wings?
     private var latest = Reading()
     private var lastNs: UInt64 = 0
     private var sending = true
@@ -107,6 +108,17 @@ final class MotionSource: @unchecked Sendable {
         lock.withLock { shaker.set(on, time: now) }
     }
 
+    /// The phone is a pair of wings, level as it is held now, or a controller.
+    func setFlying(_ on: Bool) {
+        lock.withLock { if on != (wings != nil) { wings = on ? Wings() : nil } }
+    }
+
+    /// The keys that flap a wing went down or up.
+    func setWings(left: Bool, right: Bool) {
+        let now = Double(DispatchTime.now().uptimeNanoseconds) / 1e9
+        lock.withLock { wings?.set(left: left, right: right, time: now) }
+    }
+
     /// Whether the game gets the phone's motion; without it only a shake goes out (the motion test runs the sensors either way).
     func setSending(_ on: Bool) {
         lock.withLock { sending = on }
@@ -114,13 +126,17 @@ final class MotionSource: @unchecked Sendable {
 
     func reading() -> Reading { lock.withLock { latest } }
 
-    /// The samples since the last call, the newest `max` of them. A shake goes on without a sensor too (motion off, or none).
+    /// The samples since the last call, the newest `max` of them. A shake or a wing's flap goes on without a sensor too (motion
+    /// off, or none).
     func drain(max count: Int) -> [MotionSample] {
         let now = DispatchTime.now().uptimeNanoseconds
         lock.lock()
         defer { lock.unlock() }
         if shaker.active(Double(now) / 1e9), !sending || now > lastNs + 50_000_000 {
             return [sample(SIMD3(0, 0, -1), SIMD3(), now)]
+        }
+        if let wings, !sending || now > lastNs + 50_000_000 {
+            return [MotionSample(timeNs: now, acc: SIMD3(0, 0, -1), rot: wings.rotation(time: Double(now) / 1e9))]
         }
         guard sending, !pending.isEmpty else {
             pending.removeAll(keepingCapacity: true)
@@ -150,7 +166,12 @@ final class MotionSource: @unchecked Sendable {
         defer { lock.unlock() }
         latest = Reading(acc: acc, gravity: gravity, rot: rot, count: latest.count + 1)
         lastNs = time
-        pending.append(sample(acc, rot, time))
+        if wings != nil {
+            let (acc, rot) = wings!.next(acc: acc, gravity: gravity, time: Double(time) / 1e9)
+            pending.append(MotionSample(timeNs: time, acc: acc, rot: rot))
+        } else {
+            pending.append(sample(acc, rot, time))
+        }
         if pending.count > 16 { pending.removeFirst(pending.count - 16) }
     }
 

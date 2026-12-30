@@ -37,6 +37,7 @@ Default target is **60 fps** (`fps_target 60`, `STEP_MAX = 2`), running both 60 
 ## Controllers
 
 - One Joy-Con per player for most sports (supported styles `0x1a`: handheld, Joy-Con (L), Joy-Con (R)). Soccer and Twin Swords Chambara ask for a pair per player (styles `0x6`: handheld, dual Joy-Con), as on the console: two players need four Joy-Con. With one pair connected, the game's "two players?" question opens the controller applet, which closes as canceled (`hid controller applet: 2 to 2 players wanted, 1 connected … (canceled)`), and the game asks again.
+- The game sets the hold type with the sport (`SetNpadJoyHoldType`, called at `main+0x24cdc20` in v1.4.0), so a phone ([NX Pad](../../joypad/README.md)) stands up as one Joy-Con by itself. What its own texts say of the buttons, which NX Pad's profile puts on the keys: the top one (X, or Up on the left Joy-Con) centers the aim again; ZL or ZR is held to bowl and for a drop shot, and is the guard in Chambara; L or R is held for a charged strike. The profile was not tried in the game yet (2026-12-29).
 - Motion calibration ("place the Joy-Con on a flat surface") passes with the six-axis IC information ranges the host now gives.
 
 ## Rendering

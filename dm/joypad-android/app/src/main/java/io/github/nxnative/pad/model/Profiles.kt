@@ -190,6 +190,8 @@ data class BuiltInProfile(
     val layout: Map<String, Map<String, ControlTweak>> = emptyMap(),
     /** Mode, then the button the lock key holds. */
     val lock: Map<String, String> = emptyMap(),
+    /** Part of the game is flown with a Joy-Con in each hand, the arms out as wings: a pair gets the key for it (Wings). */
+    val wings: Boolean = false,
 ) {
     companion object {
         /** The app's own, from its assets (set once, at launch). */
@@ -210,6 +212,7 @@ data class BuiltInProfile(
                     extras = g.optJSONObject("extras").mapArrays { a -> a.objects().map(ExtraKey::of).map { it.copy(label = it.label?.let(::said)) } },
                     layout = g.optJSONObject("layout").mapObjects { m -> m.mapObjects(ControlTweak::of) },
                     lock = g.optJSONObject("lock").strings(),
+                    wings = g.optBoolean("wings"),
                 )
             }
         }
@@ -311,10 +314,10 @@ data class PadSettings(
         fun resolve(general: PadSettings, known: BuiltInProfile?, chosen: GameProfile?): PadSettings {
             val use = ProfileUse.of(chosen, known)
             val plain = use == ProfileUse.STANDARD || use == ProfileUse.CUSTOM && chosen?.plain == true
-            return merge(general, chosen, known.takeUnless { plain }, chosen.takeIf { use == ProfileUse.CUSTOM })
+            return merge(general, chosen, known.takeUnless { plain }, chosen.takeIf { use == ProfileUse.CUSTOM }, known?.wings == true)
         }
 
-        private fun merge(general: PadSettings, chosen: GameProfile?, builtIn: BuiltInProfile?, player: GameProfile?) = general.copy(
+        private fun merge(general: PadSettings, chosen: GameProfile?, builtIn: BuiltInProfile?, player: GameProfile?, wings: Boolean) = general.copy(
             mode = chosen?.mode ?: builtIn?.mode ?: general.mode,
             follow = chosen?.follow ?: general.follow,
             theme = player?.theme ?: general.theme,
@@ -343,7 +346,8 @@ data class PadSettings(
                 }
                 PadCustom(builtIn?.layout?.get(mode.id).orEmpty() + player?.layout?.get(mode.id).orEmpty(), buttons, player?.extras?.get(mode.id) ?: builtIn?.extras?.get(mode.id).orEmpty(),
                           player?.touchScreen?.get(mode.id) ?: false, player?.gyro?.get(mode.id), player?.sticks?.get(mode.id).orEmpty(), player?.camera?.get(mode.id),
-                          PadButton.of(player?.lock?.get(mode.id) ?: builtIn?.lock?.get(mode.id))?.takeIf(mode::has))
+                          PadButton.of(player?.lock?.get(mode.id) ?: builtIn?.lock?.get(mode.id))?.takeIf(mode::has),
+                          wings = wings && mode == PadMode.PAIR)   // the game's need, whichever controller it is played with
             },
         )
     }
@@ -357,6 +361,8 @@ data class PadCustom(
     val sticks: Map<String, StickRule> = emptyMap(), val camera: CameraArea? = null,
     /** The button the lock key holds; null for the one the player presses. */
     val lock: PadButton? = null,
+    /** It has the key that makes the phone a pair of wings. */
+    val wings: Boolean = false,
 )
 
 // JSON

@@ -146,6 +146,10 @@ class AppModel(context: Context, private val phone: Phone) {
     /** Maps again sixty times a second while something changes without a touch: a stick the phone moves, a turbo key held. */
     private var beatJob: Job? = null
     private var toldNoTouch = false
+    /** The phone is a pair of wings now (Wings), and what the player said about it: null leaves it to the game. */
+    var flying by mutableStateOf(false)
+        private set
+    private var wantsFlying: Boolean? = null
     private var suspended = false
     private var offlineLights = 0
     /** Games the player left (Back to games): not joined by themselves again until they close and open again. */
@@ -390,6 +394,7 @@ class AppModel(context: Context, private val phone: Phone) {
         }
         frame = new
         motion.setShake(out.shake)
+        motion.setWings(PadKey.wing(Side.LEFT) in out.shown, PadKey.wing(Side.RIGHT) in out.shown)
         beat(screen == Screen.CONTROLLER && !suspended && (out.beats || rule != null && !covered))
         val to = active
         if (offline || to == null) return
@@ -410,6 +415,24 @@ class AppModel(context: Context, private val phone: Phone) {
         val now = motion.reading()
         val center = gyroCenter ?: (if (button == null) 0.0 else GyroMath.wheelAngle(now.gravity)).also { gyroCenter = it }
         return GyroMath.tilt(rule, now.gravity, now.rot, center)
+    }
+
+    /** The wings key: the phone flies, or is a controller again, until the game takes other controllers. */
+    fun toggleFlying() {
+        wantsFlying = !flying
+        rumble.press()
+        updateFlying()
+        if (!flying) showNotice(tr("The phone is a controller again"))
+    }
+
+    /** By itself the phone flies while the game takes nothing but a pair, as it does in the air alone. */
+    private fun updateFlying() {
+        val on = settings.custom(mode).wings && (wantsFlying ?: (!offline && PadMode.pairOnly(active?.info?.styles ?: 0)))
+        if (on == flying) return
+        flying = on
+        clearInput()
+        motion.setFlying(on)
+        if (on) showNotice(tr("Wings: turn the phone to steer, lean it to climb or dive, lift and drop it to flap"))
     }
 
     private fun beat(on: Boolean) {
@@ -457,6 +480,7 @@ class AppModel(context: Context, private val phone: Phone) {
     /** The controller on the screen, its sensors and its buzz as [new]. */
     private fun hold(new: PadMode) {
         mode = new
+        wantsFlying = null
         clearInput()
         motion.setMode(new)
         rumble.setMode(new)
@@ -469,6 +493,7 @@ class AppModel(context: Context, private val phone: Phone) {
         frame = InputFrame()
         gyroCenter = null
         motion.setShake(false)
+        motion.setWings(left = false, right = false)
     }
 
     /** The settings of the game on the screen changed, or another game is on it. */
@@ -481,6 +506,7 @@ class AppModel(context: Context, private val phone: Phone) {
             gyroCenter = null
         }
         rumble.configure(s.rumble, s.rumbleStrength, s.tuning)
+        updateFlying()
         updateMotion()
         checkTouch()
         if (screen == Screen.CONTROLLER) send()
@@ -700,8 +726,13 @@ class AppModel(context: Context, private val phone: Phone) {
             is LinkEvent.Lights -> s.lights = event.lights
             is LinkEvent.Latency -> s.latencyMs = event.ms
             is LinkEvent.Game -> {
-                if (s.info?.styles != event.info.styles || s.info?.hold != event.info.hold) s.forced = null
+                val other = s.info?.styles != event.info.styles
+                if (other || s.info?.hold != event.info.hold) s.forced = null
                 s.info = event.info
+                if (other && s.id == activeID) {
+                    wantsFlying = null
+                    updateFlying()
+                }
                 followGame(s)
             }
             is LinkEvent.NeedKey -> {
@@ -732,7 +763,7 @@ class AppModel(context: Context, private val phone: Phone) {
             val new = wantedMode(s)
             if (new == null || new == s.mode) return@launch
             change(new, s)
-            if (s.id == activeID) showNotice(when (new) {
+            if (s.id == activeID && !flying) showNotice(when (new) {
                 PadMode.PAIR -> tr("The game takes a Joy-Con pair now")
                 PadMode.LEFT -> tr("The game takes one Joy-Con now: the left one, held sideways")
                 PadMode.RIGHT -> tr("The game takes one Joy-Con now: the right one, held sideways")

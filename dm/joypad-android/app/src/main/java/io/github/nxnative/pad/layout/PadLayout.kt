@@ -35,9 +35,11 @@ enum class PadAction(val id: String) {
     LOCK("lock"),
     /** To the next open game (shown while the phone is linked to more than one). */
     SWITCH_GAME("switchGame"),
+    /** Makes the phone a pair of wings, or a controller again (Wings). */
+    FLY("fly"),
 }
 
-enum class Symbol { UP, RIGHT, DOWN, LEFT, MINUS, PLUS, DOT, HOUSE }
+enum class Symbol { UP, RIGHT, DOWN, LEFT, MINUS, PLUS, DOT, HOUSE, FLAP }
 
 sealed interface KeyLabel {
     data class Text(val text: String) : KeyLabel
@@ -186,7 +188,7 @@ data class PadLayout(
     val size: Sz, val unit: Double, val origin: Pt,
 ) {
     /** What tells one layout from another: a change of it lets go of whatever the fingers held. */
-    data class Key(val base: String, val switcher: Boolean = false, val custom: PadCustom = PadCustom())
+    data class Key(val base: String, val switcher: Boolean = false, val flying: Boolean = false, val custom: PadCustom = PadCustom())
 
     /**
      * The control a new touch lands on, of any kind: the nearest one in units of size, within its slop; an area only where there is no
@@ -250,6 +252,7 @@ data class PadLayout(
             Control("camera", Control.Kind.Camera(side, Sz(CAMERA_SIZE.w * unit, CAMERA_SIZE.h * unit)), if (mode.upright) statusCenter else Pt(size.w / 2, size.h * 0.7), side)
         }
         val screen = Control("touchscreen", Control.Kind.Screen(Sz(SCREEN_SIZE.w * unit, SCREEN_SIZE.h * unit)), if (mode.upright) statusCenter else Pt(size.w / 2, size.h * 0.46), mode.side ?: Side.LEFT)
+        val fly = if (custom.wings) action(PadAction.FLY, 21 * unit, Side.RIGHT, Pt(size.w - origin.x - 148 * unit, origin.y - 238 * unit)) else null
         /** "A+B": what a key of more than one button presses. */
         fun names(first: String?, also: List<String>?) = (listOfNotNull(first) + also.orEmpty().mapNotNull { PadButton.of(it)?.label }.filter { it != first }).joinToString("+")
         fun second(name: String?) = if (name == ButtonTweak.NOTHING) "–" else PadButton.of(name)?.label
@@ -271,7 +274,7 @@ data class PadLayout(
         }
         return copy(
             key = key.copy(custom = custom),
-            controls = (listOfNotNull(screen.takeIf { custom.touchScreen }, camera) + controls + added).mapNotNull { c ->
+            controls = (listOfNotNull(screen.takeIf { custom.touchScreen }, camera) + controls + listOfNotNull(fly) + added).mapNotNull { c ->
                 val tweak = custom.layout[c.id] ?: ControlTweak()
                 val hidden = tweak.hidden && c.id != "action.menu"   // without the menu there is no way out
                 if (hidden && !editing) return@mapNotNull null
@@ -295,6 +298,17 @@ data class PadLayout(
         )
     }
 
+    /** A big key for each wing where the direction buttons and the right stick are, which nothing in the air needs. */
+    private fun wingsSpread(): PadLayout {
+        val all = controls.toMutableList()
+        for ((side, id, x) in listOf(Triple(Side.LEFT, "cluster.dpad", 190.0), Triple(Side.RIGHT, "stick.right", 194.0))) {
+            val old = all.firstOrNull { it.id == id }?.also(all::remove)
+            val center = old?.center ?: Pt(if (side == Side.LEFT) origin.x + x * unit else size.w - origin.x - x * unit, origin.y - 58 * unit)
+            all += Control("extra.wing.${side.id}", Control.Kind.Key(PadKey.wing(side), KeyShape.Circle(48 * unit), KeyCap(KeyLabel.Sign(Symbol.FLAP), caption = tr("Wing"))), center, side)
+        }
+        return copy(key = key.copy(flying = true), controls = all)
+    }
+
     companion object {
         /** The width and height of an added key, in design units. */
         val EXTRA_SIZE = Sz(62.0, 38.0)
@@ -309,16 +323,16 @@ data class PadLayout(
         /**
          * [scale] is the player's Size setting (1 = as designed for a 414-point-tall phone). [switcher] adds the button that goes to
          * the next open game, beside the menu's. [custom] is what the game's profile changes; [editing] keeps the controls it hides,
-         * marked.
+         * marked. [flying] puts a key for each wing where the inner thumb controls are.
          */
-        fun make(mode: PadMode, size: Sz, insets: Insets, scale: Double = 1.0, switcher: Boolean = false, custom: PadCustom = PadCustom(), editing: Boolean = false): PadLayout {
+        fun make(mode: PadMode, size: Sz, insets: Insets, scale: Double = 1.0, switcher: Boolean = false, custom: PadCustom = PadCustom(), editing: Boolean = false, flying: Boolean = false): PadLayout {
             if (size.w <= 200 || size.h <= 150) return EMPTY
             val base = when (mode) {
                 PadMode.PAIR -> pair(size, insets, scale)
                 PadMode.LEFT, PadMode.RIGHT -> single(mode, size, insets, scale)
                 PadMode.LEFT_UP, PadMode.RIGHT_UP -> standing(mode, size, insets, scale)
             }
-            val layout = base.customized(custom, editing).let { it.copy(key = it.key.copy(switcher = switcher)) }
+            val layout = base.customized(custom, editing).let { it.copy(key = it.key.copy(switcher = switcher)) }.let { if (flying && custom.wings) it.wingsSpread() else it }
             val menu = layout.control(PadAction.MENU)
             if (!switcher || menu == null) return layout
             val radius = (menu.kind as Control.Kind.Action).radius

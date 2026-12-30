@@ -26,6 +26,7 @@ import io.github.nxnative.pad.app.PadApplication
 import io.github.nxnative.pad.app.RootView
 import io.github.nxnative.pad.input.MotionProbe
 import io.github.nxnative.pad.input.MotionSource
+import io.github.nxnative.pad.layout.PadAction
 import io.github.nxnative.pad.layout.PadLayout
 import io.github.nxnative.pad.layout.Pt
 import io.github.nxnative.pad.link.Endpoint
@@ -261,6 +262,61 @@ class ScreensTest {
         compose.waitForIdle()
         assertFalse(stands.last())
         compose.runOnUiThread { model.leave() }
+    }
+
+    /** The wings: the key turns them on, each side's key flaps its own, and other games have none. */
+    @Test fun wingsForTheFlight() {
+        show()
+        val jamboree = BuiltInProfile.named("0100965017338000")!!.let { ProfileScope.Game(it.id, it.title) }
+        compose.runOnUiThread { model.startOffline(mk8) }
+        compose.waitForIdle()
+        assertNull(surface().tracker.layout.control(PadAction.FLY))
+        compose.runOnUiThread { model.leave(); model.startOffline(jamboree) }
+        compose.waitForIdle()
+        fun tap(p: Pt) { touch(MotionEvent.ACTION_DOWN, p); touch(MotionEvent.ACTION_UP, p); compose.waitForIdle() }
+        assertFalse(model.flying)
+        tap(surface().tracker.layout.control(PadAction.FLY)!!.center)
+        assertTrue(model.flying)
+        picture("controller-wings")
+        for (side in Side.entries) {
+            val key = surface().tracker.layout.controls.first { it.id == "extra.wing.${side.id}" }.center
+            touch(MotionEvent.ACTION_DOWN, key)
+            assertEquals(setOf(PadKey.wing(side)), model.frame.keys)
+            touch(MotionEvent.ACTION_UP, key)
+        }
+        tap(surface().tracker.layout.control(PadAction.FLY)!!.center)
+        assertFalse(model.flying)
+        assertTrue(surface().tracker.layout.controls.any { it.id == "cluster.dpad" })
+        compose.runOnUiThread { model.leave() }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-port-xhdpi") fun switchSportsUpright() {
+        val catalog = app.assets.open("Localizable.xcstrings").use { it.readBytes().toString(Charsets.UTF_8) }
+        val games = app.assets.open("games.json").use { it.readBytes().toString(Charsets.UTF_8) }
+        val english = BuiltInProfile.all
+        show()
+        try {
+            for (language in listOf("en", "es")) {
+                Words.load(catalog, language)
+                BuiltInProfile.all = BuiltInProfile.load(games, language)
+                val sports = BuiltInProfile.named("0100D2F00D5C0000")!!.let { ProfileScope.Game(it.id, it.title) }
+                for (mode in listOf(PadMode.LEFT_UP, PadMode.RIGHT_UP)) {
+                    compose.runOnUiThread {
+                        model.profiles.setMode(mode, sports)
+                        model.startOffline(sports)
+                    }
+                    picture("$language-sports-${mode.id}")
+                    val layout = surface().tracker.layout
+                    val shown = layout.controls.filter { !it.hidden && !it.isArea }
+                    for (a in shown) for (b in shown) if (a.id < b.id) assertTrue("${a.id} lies on ${b.id}",
+                        kotlin.math.abs(a.center.x - b.center.x) >= a.halfSize.w + b.halfSize.w || kotlin.math.abs(a.center.y - b.center.y) >= a.halfSize.h + b.halfSize.h)
+                    compose.runOnUiThread { model.leave() }
+                }
+            }
+        } finally {
+            Words.load(catalog, "en")
+            BuiltInProfile.all = english
+        }
     }
 
     @Test fun lockKeyHoldsThroughTheSurface() {

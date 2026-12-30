@@ -75,6 +75,7 @@ The code is used once, and changes after five wrong tries and every 10 minutes; 
 - A stick tilts from its centre when the thumb lands on the ring, and from where the thumb lands when it lands on the knob (or always, with **Floating sticks**). A short tap clicks it (L3 / R3); tap it, then touch it again and hold, to keep it clicked.
 - Home held for two seconds opens the game's quit prompt.
 - The lock button (a padlock) keeps a button pressed without the finger, for one held all the time such as the one that accelerates. In Mario Kart 8 Deluxe's profile it holds Go: one tap locks it, another lets it go. Elsewhere it locks the button you say: hold a button and tap the lock, or tap the lock and then the button. A locked button shows a padlock; a tap on it lets it go too, and so does leaving the app. What it holds can be picked for each game in the layout editor.
+- The wings button (a bird; on Super Mario Party Jamboree's pair) makes the one phone both Joy-Cons in outstretched arms, for Paratroopa Flight School: turn the phone like a steering wheel to turn, lean it back or forward from how you held it to climb or dive, and move it up and down to flap. The two **Wing** keys flap without that: both together to fly up, one alone, tapped or held, for a sharp turn to a side. It goes on and off by itself as the flight starts and ends, and the button does it by hand.
 - The gear opens the menu: the controller for this game, status, the open games, how the phone is held, settings, back to the games.
 - Settings: paired Macs, the game profiles, and for the default controller the colours (**Wii**, the default, or a pair of real Joy-Con colours), size, stick dead zone, floating sticks, a tap on every press, the vibration, and whether the phone's motion is sent.
 - The app speaks the phone's language when it has it: English and Spanish, English for the rest.
@@ -108,12 +109,12 @@ The games NX Pad brings a profile for:
 |---|---|---|---|
 | Mario Kart 8 Deluxe | 1 to 4 | Right Joy-Con | Go, Brake, Item, Drift and Look back on the keys; the lock button holds Go; the engine's buzz turned down so bumps stand out |
 | Mario Strikers: Battle League | 1 to 8 | Pair | Shoot, Pass, Tackle, Item, Dash, Lob and Switch on the keys; a **Dodge** key that shakes |
-| Nintendo Switch Sports | 1 to 4 | Pair, one Joy-Con where the sport asks for it | The full vibration, as the swings live on it |
-| Super Mario Party Jamboree | 1 to 4 | Pair | OK and Back on the keys |
+| Nintendo Switch Sports | 1 to 4 | Pair, one Joy-Con upright where the sport asks for it | OK, Back and Center (the aim, pointed at the screen again) on the keys; upright, ZL or ZR is a big key in the middle, under the thumb while you swing, for what is held in a swing: bowling's roll, golf's shot, a guard, a drop shot; the full vibration, as the swings live on it |
+| Super Mario Party Jamboree | 1 to 4 | Pair | OK and Back on the keys; the wings button for Paratroopa Flight School |
 | Super Mario Galaxy 2 | 1, or 2 with Co-Star | Pair | Jump, Spin, Crouch, Star Bits and Camera on the keys; a **Spin** key that shakes |
 | Super Smash Bros. Ultimate | 1 to 8 | Pair | Attack, Special, Jump, Grab and Shield on the keys, as the game sets them by default |
 
-One more game is one more entry in `games.json`: its title ID, name, players, `mode`, `tip`, `rumble` (`steady`, `hits`), and for each mode `labels`, `extras` (keys), `layout` (where a control goes) and `lock` (the button the lock button holds). Its words are English; `words` has them in the other languages. Both apps read the same file. Run `tools/vectors.sh` after a change to it.
+One more game is one more entry in `games.json`: its title ID, name, players, `mode`, `tip`, `rumble` (`steady`, `hits`), and for each mode `labels`, `extras` (keys), `layout` (where a control goes) and `lock` (the button the lock button holds); `wings` for a game with a part flown with a Joy-Con in each hand. Its words are English; `words` has them in the other languages. Both apps read the same file. Run `tools/vectors.sh` after a change to it.
 
 ## Several players
 
@@ -122,6 +123,8 @@ Each phone is one player, beside the other controllers the Mac has. Up to eight 
 ## Motion and vibration
 
 **Test motion and vibration** (in the menu and in every profile) shows what the game would get: the six values of the gyroscope and the accelerometer, the steering angle, the samples a second, and a mark for each movement once the phone has seen it (tilt left, tilt right, twist, shake). Below it, four samples play through the same path as a game's rumble: an engine, bumps, a blast and a coin.
+
+One phone cannot move like two hands, and the packet has one stream of samples for both Joy-Cons. The wings (`Wings` in `MotionFrame.swift`) make that stream up from the phone's: gravity as two Joy-Cons that point ahead, face up, would have it, leaning 1.4 times as far as the phone does; the rates of that lean; and the flaps as rates about x and y, whose sums tell the left wing (−x−y) from the right one (y−x). They turn on by themselves while the game takes nothing but a pair (GAME's styles have bit 2 and none of bits 0, 3 and 4).
 
 A Joy-Con's motor plays a low and a high tone, each with its own strength; a phone's does not. NX Pad splits what the game sends in two: what goes on (an engine) becomes a steady buzz that settles to **Steady buzz** of its strength after a moment, and what jumps up (a crash, a coin) becomes a tap of its own, as hard as **Hits** says and sharper the higher the tone.
 
@@ -231,7 +234,7 @@ The phone sends HELLO every 500 ms until WELCOME comes; the host answers a HELLO
 - `Sources/App`: the app and its model (`AppModel.swift`: the open games' sessions, joining, switching, pairing).
 - `Sources/Link`: the protocol and its HMACs (`Wire.swift`), the UDP session (`PadLink.swift`), a pairing (`PairAttempt.swift`) and the Bonjour browser (`HostBrowser.swift`).
 - `Sources/Model`: the controller's buttons and modes (`Pad.swift`), the games' profiles (`Profiles.swift`, `ProfileStore.swift`), the paired Macs and their games (`PairStore.swift`, keys in the Keychain), the settings' keys.
-- `Sources/Input`: the phone's motion (`MotionSource.swift`, `MotionFrame.swift`), its vibration (`RumbleMixer.swift` decides, `RumblePlayer.swift` plays) the stick it moves (`GyroMath`, there too) and the keys that press other buttons, are locked, beat, shake or shift the others, with what a stick does besides tilting (`KeyMapper.swift`).
+- `Sources/Input`: the phone's motion (`MotionSource.swift`, `MotionFrame.swift`), the wings it stands for (`Wings`, there too), its vibration (`RumbleMixer.swift` decides, `RumblePlayer.swift` plays), the stick it moves (`GyroMath`, in `MotionFrame.swift`) and the keys that press other buttons, are locked, beat, shake or shift the others, with what a stick does besides tilting (`KeyMapper.swift`).
 - `Sources/Layout`: where each control goes, for drawing and for touches alike.
 - `Sources/UI`: the games screen (`ConnectView.swift`), the controller (`ControllerScreen.swift`, `PadViews.swift`, `TouchSurface.swift`), the pairing sheet and QR scanner (`PairView.swift`), the menu and settings (`SettingsForm.swift`), the choice of controller and the profiles (`ProfileViews.swift`), the layout editor (`LayoutEditor.swift`), the motion test (`MotionTestView.swift`) and the Wii Menu style (`WiiStyle.swift`, `PadTheme.swift`).
 - `Resources/AppIcon.icon`: the icon, an Icon Composer file (Xcode 26 and later): the Wii U mark full bleed, its U (`Assets/Glyph.svg`, a glass layer) on the mark's blue. Nintendo's mark: fine on your own phone, not for an app published to others.

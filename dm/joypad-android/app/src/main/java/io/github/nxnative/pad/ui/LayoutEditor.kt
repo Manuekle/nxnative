@@ -217,6 +217,7 @@ fun controlName(control: Control): String = when (val kind = control.kind) {
         PadAction.MENU -> tr("Menu")
         PadAction.LOCK -> tr("Lock button")
         PadAction.SWITCH_GAME -> tr("Next game")
+        PadAction.FLY -> tr("Wings button")
     }
     is Control.Kind.Screen -> tr("The Switch's touch screen")
     is Control.Kind.Camera -> tr("Camera area")

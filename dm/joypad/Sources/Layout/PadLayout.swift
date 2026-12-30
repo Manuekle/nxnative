@@ -6,6 +6,8 @@ enum PadAction: Hashable {
     case lock
     /// To the next open game (shown while the phone is linked to more than one).
     case switchGame
+    /// Makes the phone a pair of wings, or a controller again (Wings).
+    case fly
 }
 
 enum KeyLabel: Hashable {
@@ -212,6 +214,7 @@ struct PadLayout {
     struct Key: Equatable {
         var base: String
         var switcher = false
+        var flying = false
         var custom = PadCustom()
     }
 
@@ -232,9 +235,9 @@ struct PadLayout {
 
     /// `scale` is the player's Size setting (1 = as designed for a 414-point-tall phone). `switcher` adds the button that
     /// goes to the next open game, beside the menu's. `custom` is what the game's profile changes; `editing` keeps the controls
-    /// it hides, marked.
+    /// it hides, marked. `flying` puts a key for each wing where the inner thumb controls are.
     static func make(mode: PadMode, size: CGSize, insets: EdgeInsets, scale: CGFloat = 1, switcher: Bool = false,
-                     custom: PadCustom = PadCustom(), editing: Bool = false) -> PadLayout {
+                     flying: Bool = false, custom: PadCustom = PadCustom(), editing: Bool = false) -> PadLayout {
         guard size.width > 200, size.height > 150 else { return .empty }
         var layout: PadLayout
         switch mode {
@@ -245,6 +248,7 @@ struct PadLayout {
         case .rightUp: layout = standing(.right, size: size, insets: insets, scale: scale)
         }
         layout.customize(custom, editing: editing)
+        if flying, custom.wings { layout.spreadWings() }
         if switcher, let menu = layout.control(for: .menu), case .action(_, let radius) = menu.kind {
             layout.controls.append(.makeAction(.switchGame, radius: radius, side: menu.side,
                                                at: CGPoint(x: menu.center.x + 2.8 * radius, y: menu.center.y)))
@@ -269,6 +273,9 @@ struct PadLayout {
         if custom.touchScreen {   // first: drawn under the others
             controls.insert(Control(id: "touchscreen", kind: .screen(CGSize(width: Self.screenSize.width * unit, height: Self.screenSize.height * unit)),
                                     center: mode.upright ? statusCenter : CGPoint(x: size.width / 2, y: size.height * 0.46), side: mode.side ?? .left), at: 0)
+        }
+        if custom.wings {
+            controls.append(.makeAction(.fly, radius: 21 * unit, side: .right, at: CGPoint(x: size.width - origin.x - 148 * unit, y: origin.y - 238 * unit)))
         }
         /// "A+B": what a key of more than one button presses.
         func names(_ first: String?, _ also: [String]?) -> String {
@@ -333,6 +340,17 @@ struct PadLayout {
                 c.center.y = min(max(c.center.y + CGFloat(tweak.dy) * unit, half.height), size.height - half.height)
             }
             return c
+        }
+    }
+
+    /// A big key for each wing where the direction buttons and the right stick are, which nothing in the air needs.
+    private mutating func spreadWings() {
+        key.flying = true
+        for (side, id, x) in [(Side.left, "cluster.dpad", CGFloat(190)), (.right, "stick.right", 194)] {
+            var center = CGPoint(x: side == .left ? origin.x + x * unit : size.width - origin.x - x * unit, y: origin.y - 58 * unit)
+            if let i = controls.firstIndex(where: { $0.id == id }) { center = controls.remove(at: i).center }
+            controls.append(Control(id: "extra.wing.\(side.id)", kind: .key(.wing(side), .circle(48 * unit), KeyCap(label: .symbol("arrow.up.arrow.down"), caption: String(localized: "Wing"))),
+                                    center: center, side: side))
         }
     }
 

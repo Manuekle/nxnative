@@ -111,6 +111,9 @@ final class AppModel {
     /// Maps again sixty times a second while something changes without a touch: a stick the phone moves, a turbo key held.
     @ObservationIgnored private var beatTask: Task<Void, Never>?
     @ObservationIgnored private var toldNoTouch = false
+    /// The phone is a pair of wings now (Wings), and what the player said about it: nil leaves it to the game.
+    private(set) var flying = false
+    @ObservationIgnored private var wantsFlying: Bool?
     @ObservationIgnored private var suspended = false
     @ObservationIgnored private var offlineLights: UInt8 = 0
     /// Games the player left (Back to games): not joined by themselves again until they close and open again.
@@ -390,6 +393,7 @@ final class AppModel {
         }
         if new != frame { frame = new }
         motion.setShake(out.shake)
+        motion.setWings(left: out.shown.contains(.wing(.left)), right: out.shown.contains(.wing(.right)))
         beat(while: screen == .controller && !suspended && (out.beats || (gyro != nil && !covered)))
         guard !offline, let active else { return }
         active.link.push(PadSnapshot(buttons: out.buttons.union(pressed), leftStick: sent.leftStick, rightStick: sent.rightStick, mode: mode))
@@ -416,6 +420,25 @@ final class AppModel {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         if mapper.arming { showNotice(String(localized: "Tap the button to lock")) }
         send()
+    }
+
+    /// The wings key: the phone flies, or is a controller again, until the game takes other controllers.
+    func toggleFlying() {
+        wantsFlying = !flying
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        updateFlying()
+        if !flying { showNotice(String(localized: "The phone is a controller again")) }
+    }
+
+    /// By itself the phone flies while the game takes nothing but a pair, as it does in the air alone.
+    private func updateFlying() {
+        let can = settings.custom(mode).wings
+        let on = can && (wantsFlying ?? (!offline && PadMode.pairOnly(active?.info?.styles ?? 0)))
+        guard on != flying else { return }
+        flying = on
+        clearInput()
+        motion.setFlying(on)
+        if on { showNotice(String(localized: "Wings: turn the phone to steer, lean it to climb or dive, lift and drop it to flap")) }
     }
 
     private func beat(while on: Bool) {
@@ -466,6 +489,7 @@ final class AppModel {
     /// The controller on the screen, its sensors and its buzz as `newMode`.
     private func hold(_ newMode: PadMode) {
         mode = newMode
+        wantsFlying = nil
         clearInput()
         motion.setMode(newMode)
         rumble.setMode(newMode)
@@ -478,6 +502,7 @@ final class AppModel {
         frame = InputFrame()
         gyroCenter = nil
         motion.setShake(false)
+        motion.setWings(left: false, right: false)
     }
 
     /// The settings of the game on the screen changed, or another game is on it.
@@ -490,6 +515,7 @@ final class AppModel {
             gyroCenter = nil
         }
         rumble.configure(enabled: s.rumble, strength: s.rumbleStrength, tuning: s.tuning)
+        updateFlying()
         updateMotion()
         checkTouch()
         if screen == .controller { send() }
@@ -738,8 +764,13 @@ final class AppModel {
         case .latency(let ms):
             s.latencyMs = ms
         case .game(let info):
-            if s.info?.styles != info.styles || s.info?.hold != info.hold { s.forced = nil }
+            let other = s.info?.styles != info.styles
+            if other || s.info?.hold != info.hold { s.forced = nil }
             s.info = info
+            if other, s.id == activeID {
+                wantsFlying = nil
+                updateFlying()
+            }
             followGame(s)
         case .needKey(let mac):
             if let key = store.key(for: mac) {
@@ -767,7 +798,7 @@ final class AppModel {
             self.setMode(mode, of: s)
             guard s.id == self.activeID else { return }
             switch mode {
-            case .pair: self.showNotice(String(localized: "The game takes a Joy-Con pair now"))
+            case .pair: if !self.flying { self.showNotice(String(localized: "The game takes a Joy-Con pair now")) }
             case .left: self.showNotice(String(localized: "The game takes one Joy-Con now: the left one, held sideways"))
             case .right: self.showNotice(String(localized: "The game takes one Joy-Con now: the right one, held sideways"))
             case .leftUp, .rightUp: self.showNotice(String(localized: "The game wants the Joy-Con upright: stand the phone up"))

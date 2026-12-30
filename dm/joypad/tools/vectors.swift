@@ -71,7 +71,7 @@ player.use = .custom
 player.scale = 1.15
 player.deadzone = 0.2
 player.steady = 0.3
-var layouts: [Json] = []
+var layouts: [Json] = [], flights: [Json] = []
 for i in screens.indices {
     for mode in PadMode.allCases {
         let (w, h, insets) = (mode.upright ? standing : screens)[i]
@@ -100,13 +100,24 @@ for i in screens.indices {
         }
     }
 }
+// With the wings' key on it, on the ground and in the air
+for i in screens.indices {
+    let s = PadSettings.resolve(general: PadSettings(), builtIn: BuiltInProfile.named("0100965017338000", in: builtIn), player: nil)
+    for flying in [false, true] {
+        let (w, h, insets) = screens[i]
+        let layout = PadLayout.make(mode: .pair, size: CGSize(width: w, height: h), insets: insets, flying: flying, custom: s.custom(.pair))
+        flights.append(["width": r(w), "height": r(h), "top": r(insets.top), "leading": r(insets.leading), "trailing": r(insets.trailing), "bottom": r(insets.bottom),
+                        "flying": flying, "controls": layout.controls.map(describe)])
+    }
+}
 out["layouts"] = layouts
+out["flights"] = flights
 out["player"] = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(player))
 
 // Profiles
 out["resolved"] = builtIn.map { g -> Json in
     let s = PadSettings.resolve(general: PadSettings(), builtIn: g, player: nil)
-    return ["id": g.id, "mode": s.mode.rawValue, "steady": s.tuning.steady, "hits": s.tuning.hits, "players": g.players ?? 0]
+    return ["id": g.id, "wings": PadMode.allCases.filter { s.custom($0).wings }.map(\.rawValue), "mode": s.mode.rawValue, "steady": s.tuning.steady, "hits": s.tuning.hits, "players": g.players ?? 0]
 }
 // Their tips and labels in the phone's language
 out["spanish"] = BuiltInProfile.load(try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])), language: "es").map { g -> Json in
@@ -149,6 +160,8 @@ out["following"] = [UInt32(0), 0x1f, 0x7, 0x3, 0x6, 0x1a, 0x3f, 0x8, 0x10, 0x20,
         }
     }
 }
+
+out["pairOnly"] = (0..<64).filter { PadMode.pairOnly(UInt32($0)) }
 
 // Key mapping: a script of pressed sets on Mario Kart's sideways Joy-Con and on the player's pair
 // (`gap` seconds from one step to the next: the turbo keys beat meanwhile). "lock" among the keys: the lock key was tapped just before
@@ -241,6 +254,21 @@ out["motion"] = PadMode.allCases.flatMap { mode in
         return ["mode": mode.rawValue, "rotation": rotation, "out": [Double(v.x), Double(v.y), Double(v.z)]]
     }
 }
+
+// The phone as wings: held leaning back, then turned, leaned, lifted and dropped, with the keys pressed together, alone and one after the other
+var wings = Wings()
+var air: [[Double]] = []
+for step in 0..<400 {
+    let time = 50 + Double(step) / 100
+    let turn = step < 100 ? 0 : 0.5 * sin(Double(step - 100) / 60), back = 1.0 + (step < 200 ? 0 : 0.4 * sin(Double(step - 200) / 40))
+    let gravity = SIMD3<Float>(Float(sin(back) * sin(turn)), Float(-sin(back) * cos(turn)), Float(-cos(back)))
+    let push = Float(step < 60 ? 0.8 * sin(Double(step) / 60 * 4 * .pi) : 0)
+    let keys = (step >= 120 && step < 125 || step >= 220 && step < 300, step >= 123 && step < 126 || step >= 243 && step < 260)
+    wings.set(left: keys.0, right: keys.1, time: time)
+    let o = wings.next(acc: gravity + gravity * push, gravity: gravity, time: time)
+    air.append(([gravity.x, gravity.y, gravity.z, push].map(Double.init) + [keys.0 ? 1 : 0, keys.1 ? 1 : 0] + [o.acc.x, o.acc.y, o.acc.z, o.rot.x, o.rot.y, o.rot.z].map(Double.init)).map { r($0) })
+}
+out["wings"] = air
 
 // The phone as a stick: held level, turned both ways, leaning back, flat and past upside down; still and sweeping
 let gravities: [SIMD3<Float>] = [SIMD3(0, -1, 0), SIMD3(0.5, -0.8, -0.2), SIMD3(-0.2, -0.6, -0.7), SIMD3(0.04, -0.9, -0.4), SIMD3(0.1, -0.1, -0.99), SIMD3(-0.3, 0.9, 0.1)]

@@ -191,6 +191,7 @@ struct LayoutEditor: View {
             case .menu: return String(localized: "Menu")
             case .lock: return String(localized: "Lock button")
             case .switchGame: return String(localized: "Next game")
+            case .fly: return String(localized: "Wings button")
             }
         case .screen: return String(localized: "The Switch's touch screen")
         case .camera: return String(localized: "Camera area")

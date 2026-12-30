@@ -56,6 +56,9 @@ enum class PadMode(val id: String, private val english: String) {
 
         fun of(id: String?): PadMode? = entries.firstOrNull { it.id == id }
 
+        /** A game that takes a pair and nothing smaller or bigger now: one with [BuiltInProfile.wings] is flying. */
+        fun pairOnly(styles: Long) = styles and 0b00100L != 0L && styles and 0b11001L == 0L
+
         /**
          * How to hold the phone for a game that takes [styles] now (0: not known) and wants a Joy-Con on its own held as [hold] says:
          * as preferred while that fits.
@@ -93,6 +96,11 @@ enum class PadButton(val id: String, val side: Side, private val english: String
 sealed interface PadKey {
     data class Button(val button: PadButton) : PadKey
     data class Extra(val id: String) : PadKey
+
+    companion object {
+        /** The keys that flap one wing (Wings), on the controller while the phone flies. */
+        fun wing(side: Side): PadKey = Extra("wing." + side.id)
+    }
 }
 
 data class Vec2(val x: Float = 0f, val y: Float = 0f) {

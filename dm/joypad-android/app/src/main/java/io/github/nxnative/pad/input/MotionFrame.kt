@@ -6,11 +6,14 @@ import io.github.nxnative.pad.model.Vec2
 import io.github.nxnative.pad.model.Vec3
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -160,5 +163,106 @@ class Shaker {
         const val ACCELERATION = 3.0   // G
         const val ROTATION = 1.5       // rad/s
         const val SHORTEST = 2.0
+    }
+}
+
+/**
+ * The phone as both Joy-Cons at once, one in each hand with the arms out as wings, for a game that is flown so (Super Mario Party
+ * Jamboree's Paratroopa Flight School). The game takes them pointing ahead, face up: gravity along x is a turn, along y a climb or a
+ * dive, and a hand that goes up and down turns its Joy-Con about y and x, so that a left wing's rate is -x-y and a right one's y-x, up
+ * negative. Both Joy-Cons get the one sample a phone sends, and these two sums still tell them apart.
+ */
+class Wings {
+    private class Flap(val from: Double, var until: Double? = null) {
+        fun active(time: Double) = until?.let { time < it } ?: true
+        fun rate(time: Double) = if (time < from || !active(time)) 0.0 else -STROKE * sin(2 * PI * (time - from) / PERIOD)
+    }
+
+    private var left: Flap? = null
+    private var right: Flap? = null
+    /**
+     * How far back the phone leans when the wings are level, in radians from lying flat: as it was held first, and as it is held on the
+     * whole from then on.
+     */
+    private var level: Double? = null
+    private var speed = 0.0
+    /** The last sample: its time and where gravity was for the wings. */
+    private var last = 0.0
+    private var before: DoubleArray? = null
+
+    /** The keys that flap a wing, at [time] in seconds. */
+    fun set(left: Boolean, right: Boolean, time: Double) {
+        this.left = key(this.left, left, this.right, time)
+        this.right = key(this.right, right, this.left, time)
+    }
+
+    private fun key(flap: Flap?, on: Boolean, other: Flap?, time: Double): Flap? {
+        if (on) return when {
+            flap != null && flap.active(time) -> flap.also { it.until = null }
+            other != null && other.active(time) -> Flap(other.from + max(0.0, ceil((time - other.from) / PERIOD)) * PERIOD)   // in step with the other wing
+            else -> Flap(time + TOGETHER)
+        }
+        if (flap != null && flap.until == null) flap.until = flap.from + max(1.0, ceil((time - flap.from) / PERIOD)) * PERIOD   // whole flaps, one at least
+        return flap
+    }
+
+    /** The rates of the left and the right wing as the Joy-Cons' own. */
+    private fun rotation(l: Double, r: Double) = Vec3((-(l + r) / 2).toFloat(), ((r - l) / 2).toFloat(), 0f)
+
+    /** What the keys do alone, for a phone whose sensors say nothing. */
+    fun rotation(time: Double) = rotation(left?.rate(time) ?: 0.0, right?.rate(time) ?: 0.0)
+
+    /**
+     * The Joy-Cons' motion (acceleration, rotation) for the phone's, in the picture's frame: turned like a steering wheel it turns,
+     * leaned back from how it was held first it climbs, and moved up and down, or flicked at the top edge, it flaps both wings. The
+     * rates have the lean in them too, as a real one's do: the host makes the direction the Joy-Cons point in from them, and gravity
+     * alone would take seconds to bring it there (dm/host/motion_fusion.h).
+     */
+    fun next(acc: Vec3, gravity: Vec3, time: Double): Pair<Vec3, Vec3> {
+        val gx = gravity.x.toDouble()
+        val gy = gravity.y.toDouble()
+        val gz = gravity.z.toDouble()
+        val back = atan2(sqrt(gx * gx + gy * gy), -gz)
+        val old = before
+        val passed = if (old == null) 0.0 else max(time - last, 0.0)
+        val dt = min(passed, 0.1)
+        val held = back.coerceIn(10 * PI / 180, 90 * PI / 180)
+        val level = this.level?.let { it + (held - it) * dt / SETTLING } ?: held
+        this.level = level
+        fun leaned(angle: Double) = (angle * LEAN).coerceIn(-LEAN_MOST, LEAN_MOST)
+        val climb = leaned(back - level)
+        val turn = leaned(asin(gx.coerceIn(-1.0, 1.0)))
+        // Both are the direction things fall in: what the phone reads besides gravity, along it, is how hard it is pushed up
+        val push = (acc.x - gx) * gx + (acc.y - gy) * gy + (acc.z - gz) * gz
+        speed = (speed + push * 9.81 * dt) * exp(-dt / MEMORY)
+        val moved = max(0.0, abs(speed) - STILL) * LIFT
+        val up = min(moved, STROKE) * (if (speed < 0) -1 else 1)
+        val down = doubleArrayOf(sin(turn) * cos(climb), -sin(climb), -cos(turn) * cos(climb))
+        // What stands still in the world turns the other way in the Joy-Con's frame: d(down)/dt = down x rate
+        var lean = Vec3()
+        if (old != null && passed > 0) {
+            val (x, y, z) = List(3) { (down[it] - old[it]) / passed }
+            lean = Vec3((y * down[2] - z * down[1]).toFloat(), (z * down[0] - x * down[2]).toFloat(), (x * down[1] - y * down[0]).toFloat())
+        }
+        last = time
+        before = down
+        return Vec3(down[0].toFloat(), down[1].toFloat(), down[2].toFloat()) to rotation((left?.rate(time) ?: 0.0) - up, (right?.rate(time) ?: 0.0) - up) + lean
+    }
+
+    private companion object {
+        /** One flap, up and then down. */
+        const val PERIOD = 0.4      // s
+        /** The fastest of it: an arm's, not a thumb's. */
+        const val STROKE = 12.0     // rad/s
+        /** A key waits this long for the other wing's, so two thumbs that are not quite together flap both. */
+        const val TOGETHER = 0.06   // s
+        /** A phone moved up and down by both hands, 10 cm or so, flaps as arms do. */
+        const val LIFT = 15.0       // rad/s for each m/s
+        const val STILL = 0.12      // m/s: hands that only hold it
+        /** How much further than the phone the wings lean: the screen must stay in sight. */
+        const val LEAN = 1.4
+        const val LEAN_MOST = 75 * PI / 180
+        const val MEMORY = 0.35     // s: how long the lift's speed lasts without more push
+        const val SETTLING = 30.0   // s: hands that go on holding it otherwise hold it level in the end
     }
 }

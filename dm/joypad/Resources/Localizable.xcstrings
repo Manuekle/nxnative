@@ -2274,6 +2274,16 @@
         }
       }
     },
+    "The phone is a controller again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El teléfono vuelve a ser un mando"
+          }
+        }
+      }
+    },
     "The plain controller, as in Settings" : {
       "localizations" : {
         "es" : {
@@ -2603,6 +2613,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wii"
+          }
+        }
+      }
+    },
+    "Wing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ala"
+          }
+        }
+      }
+    },
+    "Wings button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botón de alas"
+          }
+        }
+      }
+    },
+    "Wings: turn the phone to steer, lean it to climb or dive, lift and drop it to flap" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alas: gira el teléfono para girar, inclínalo para subir o bajar, súbelo y bájalo para aletear"
           }
         }
       }

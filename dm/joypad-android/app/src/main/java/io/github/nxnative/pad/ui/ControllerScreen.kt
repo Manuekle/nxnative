@@ -60,7 +60,9 @@ fun ControllerScreen(model: AppModel, pages: Pages) {
         val size = Sz(maxWidth.value.toDouble(), maxHeight.value.toDouble())
         val insets = cutout()
         val switcher = model.sessions.size > 1
-        val layout = remember(model.mode, size, insets, settings, switcher) { PadLayout.make(model.mode, size, insets, settings.scale, switcher, settings.custom(model.mode)) }
+        val layout = remember(model.mode, size, insets, settings, switcher, model.flying) {
+            PadLayout.make(model.mode, size, insets, settings.scale, switcher, settings.custom(model.mode), flying = model.flying)
+        }
         PadBackdrop(theme)
         PadBodies(layout, theme)
         PlayerLights(model.lights, theme, Modifier.centeredAt(layout.lightsCenter))
@@ -73,6 +75,7 @@ fun ControllerScreen(model: AppModel, pages: Pages) {
                     PadAction.MENU -> pages.open(Page.Menu)
                     PadAction.LOCK -> model.toggleLock()
                     PadAction.SWITCH_GAME -> model.switchToNextGame()
+                    PadAction.FLY -> model.toggleFlying()
                 }
             }
             view.tracker.deadzone = settings.deadzone
@@ -103,7 +106,7 @@ fun Modifier.centeredAt(p: Pt) = absoluteOffset(p.x.dp, p.y.dp).layout { measura
 
 /** Reads the pressed keys on its own, so only the controls redraw while the fingers move. */
 @Composable
-private fun PressedControls(model: AppModel, layout: PadLayout, theme: PadTheme) = PadControls(layout, theme, model.frame)
+private fun PressedControls(model: AppModel, layout: PadLayout, theme: PadTheme) = PadControls(layout, theme, model.frame, model.flying)
 
 @Composable
 private fun StatusView(model: AppModel, theme: PadTheme, width: Dp, modifier: Modifier) = Column(

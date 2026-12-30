@@ -35,11 +35,12 @@ struct PadControlsView: View {
     let layout: PadLayout
     let theme: PadTheme
     let frame: InputFrame
+    var flying = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(layout.controls) { control in
-                ControlView(control: control, theme: theme, frame: frame)
+                ControlView(control: control, theme: theme, frame: frame, flying: flying)
                     .position(control.center)
             }
         }
@@ -50,6 +51,7 @@ struct ControlView: View {
     let control: Control
     let theme: PadTheme
     let frame: InputFrame
+    var flying = false
 
     var body: some View {
         switch control.kind {
@@ -65,6 +67,8 @@ struct ControlView: View {
         case let .action(.lock, radius):
             LockButtonView(radius: radius, caption: control.caption, locked: control.holds.map { frame.locked.contains(.button($0)) } ?? !frame.locked.isEmpty,
                            arming: frame.arming, theme: theme)
+        case let .action(.fly, radius):
+            MenuButtonView(radius: radius, theme: theme, symbol: "bird.fill", on: flying)
         case let .action(action, radius):
             MenuButtonView(radius: radius, theme: theme, symbol: action == .switchGame ? "arrow.left.arrow.right" : "gearshape.fill")
         case .screen(let size):
@@ -287,14 +291,16 @@ struct MenuButtonView: View {
     let radius: CGFloat
     let theme: PadTheme
     var symbol = "gearshape.fill"
+    /// Lit, for one that is on or off.
+    var on = false
 
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: radius * 0.9, weight: .semibold))
-            .foregroundStyle(theme.light ? Wii.textStrong : theme.label.opacity(0.85))
+            .foregroundStyle(on ? theme.labelPressed : theme.light ? Wii.textStrong : theme.label.opacity(0.85))
             .frame(width: radius * 2, height: radius * 2)
-            .background(Circle().fill(LinearGradient(colors: theme.key, startPoint: .top, endPoint: .bottom)))
-            .overlay(Circle().stroke(theme.keyEdge, lineWidth: theme.light ? 2 : 1))
+            .background(Circle().fill(LinearGradient(colors: on ? theme.keyPressed : theme.key, startPoint: .top, endPoint: .bottom)))
+            .overlay(Circle().stroke(on ? theme.keyPressedEdge : theme.keyEdge, lineWidth: theme.light ? 2 : 1))
             .shadow(color: (theme.light ? Wii.shadow : .black).opacity(0.2), radius: 3, y: 2)
     }
 }

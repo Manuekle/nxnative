@@ -7,12 +7,13 @@
       "Shoot": "Tirar", "Pass": "Pase", "Tackle": "Entrada", "Dash": "Correr", "Lob": "Pase alto", "Switch": "Cambiar", "Dodge": "Esquivar",
       "Attack": "Ataque", "Special": "Especial", "Jump": "Saltar", "Grab": "Agarrar", "Shield": "Escudo",
       "Spin": "Girar", "Crouch": "Agacharse", "Star Bits": "Trozos", "Camera": "Cámara", "OK": "Aceptar", "Back": "Atrás",
+      "Swing / Guard": "Golpe / Guardia", "Charged": "Cargado", "Center": "Centrar", "Pass / Guard": "Pase / Guardia", "Dash / Guard": "Correr / Guardia",
       "Held sideways like a wheel: steer with the stick. The lock keeps Go pressed: one tap locks it, another lets it go. If the kart drives by itself, turn off Smart Steering and Auto-Accelerate in the game.": "En horizontal, como un volante: gira con la palanca. El candado deja Acelerar pulsado: un toque lo bloquea y otro lo suelta. Si el kart se conduce solo, apaga la dirección asistida y la aceleración automática en el juego.",
       "Hold A to charge a shot. Shake dodges, as shaking the phone does.": "Mantén A para cargar el tiro. Esquivar también funciona agitando el teléfono.",
       "The names are the game's own defaults; change them here if you change the controls in the game.": "Los nombres son los controles de fábrica del juego; cámbialos aquí si cambias los controles en el juego.",
       "One player, or two with Co-Star. Spin is on X, Y and the Spin key, and on shaking the phone.": "Un jugador, o dos con el modo cooperativo. Girar está en X, en Y, en el botón Girar y al agitar el teléfono.",
-      "Menus, soccer and Twin Swords take a pair; the other sports take one Joy-Con. Hold the phone firmly when you swing.": "Los menús, el fútbol y las espadas dobles usan los dos Joy-Con; los demás deportes, uno. Sujeta bien el teléfono al moverlo.",
-      "Up to four players, each with a phone. A rolls the dice and picks, B goes back.": "Hasta cuatro jugadores, cada uno con un teléfono. A lanza el dado y elige, B vuelve atrás."
+      "Swing the phone as the racket, club, sword or ball, standing up in one hand, the screen to you: hold it firmly. Point it at the TV and press Center when the aim is off. Hold the big button to bowl, to hit in golf, to guard and for a drop shot. Soccer and Twin Swords take a pair: one phone moves both hands alike. To calibrate, lay the phone flat, face up.": "Balancea el teléfono como la raqueta, el palo, la espada o la bola, de pie en una mano y con la pantalla hacia ti: sujétalo fuerte. Apunta a la tele y pulsa Centrar si la puntería se desvía. Mantén el botón grande para lanzar en bolos, golpear en golf, cubrirte y hacer dejadas. Fútbol y Espadas dobles piden dos mandos: un teléfono mueve las dos manos igual. Para calibrar, déjalo plano, boca arriba.",
+      "Up to four players, each with a phone. A rolls the dice and picks, B goes back. Paratroopa Flight School takes a Joy-Con in each hand, and one phone is both: turn it like a wheel to steer, lean it to climb or dive, lift and drop it to flap, or press the two Wing keys, one for a sharp turn. The bird turns this on and off.": "Hasta cuatro jugadores, cada uno con un teléfono. A tira el dado y elige, B vuelve atrás. La escuela de vuelo de Paratroopa pide un mando en cada mano, y un solo teléfono hace de los dos: gíralo como un volante para girar, inclínalo para subir o bajar, y súbelo y bájalo para aletear, o pulsa las dos teclas Ala, una sola para girar cerrado. El pájaro lo activa y lo quita."
     }
   },
   "games": [
@@ -76,15 +77,32 @@
       "title": "Nintendo Switch Sports",
       "players": 4,
       "mode": "pair",
-      "tip": "Menus, soccer and Twin Swords take a pair; the other sports take one Joy-Con. Hold the phone firmly when you swing.",
-      "rumble": { "steady": 1.0, "hits": 1.0 }
+      "tip": "Swing the phone as the racket, club, sword or ball, standing up in one hand, the screen to you: hold it firmly. Point it at the TV and press Center when the aim is off. Hold the big button to bowl, to hit in golf, to guard and for a drop shot. Soccer and Twin Swords take a pair: one phone moves both hands alike. To calibrate, lay the phone flat, face up.",
+      "rumble": { "steady": 1.0, "hits": 1.0 },
+      "labels": {
+        "pair": { "a": "OK", "b": "Back", "x": "Center", "zr": "Pass / Guard", "zl": "Dash / Guard" },
+        "left": { "down": "OK", "left": "Back" },
+        "right": { "x": "OK", "a": "Back" },
+        "leftUp": { "right": "OK", "down": "Back", "up": "Center", "zl": "Swing / Guard", "l": "Charged" },
+        "rightUp": { "a": "OK", "b": "Back", "x": "Center", "zr": "Swing / Guard", "r": "Charged" }
+      },
+      "layout": {
+        "leftUp": {
+          "key.zl": { "dx": 84, "dy": 156, "scale": 1.5 }, "stick.left": { "dy": -75 }, "cluster.face": { "dy": 6 },
+          "key.l": { "dx": -44, "dy": -87 }, "key.minus": { "dx": -110, "dy": -31 }, "key.leftSL": { "hidden": true }, "key.leftSR": { "hidden": true }
+        },
+        "rightUp": {
+          "key.zr": { "dx": -84, "dy": 156, "scale": 1.5 }, "cluster.face": { "dy": -90 },
+          "key.r": { "dx": 44, "dy": -87 }, "key.plus": { "dx": 110, "dy": -31 }, "key.rightSL": { "hidden": true }, "key.rightSR": { "hidden": true }
+        }
+      }
     },
     {
       "id": "0100965017338000",
       "title": "Super Mario Party Jamboree",
       "players": 4,
       "mode": "pair",
-      "tip": "Up to four players, each with a phone. A rolls the dice and picks, B goes back.",
+      "tip": "Up to four players, each with a phone. A rolls the dice and picks, B goes back. Paratroopa Flight School takes a Joy-Con in each hand, and one phone is both: turn it like a wheel to steer, lean it to climb or dive, lift and drop it to flap, or press the two Wing keys, one for a sharp turn. The bird turns this on and off.",
       "rumble": { "steady": 0.9, "hits": 1.0 },
       "labels": {
         "pair": { "a": "OK", "b": "Back" },
@@ -92,7 +110,8 @@
         "right": { "x": "OK", "a": "Back" },
         "leftUp": { "right": "OK", "down": "Back" },
         "rightUp": { "a": "OK", "b": "Back" }
-      }
+      },
+      "wings": true
     }
   ]
 }

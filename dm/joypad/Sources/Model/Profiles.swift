@@ -175,6 +175,8 @@ struct BuiltInProfile: Codable, Identifiable, Sendable {
     var layout: [String: [String: ControlTweak]]?
     /// Mode, then the button the lock key holds.
     var lock: [String: String]?
+    /// Part of the game is flown with a Joy-Con in each hand, the arms out as wings: a pair gets the key for it (Wings).
+    var wings: Bool?
 
     private struct File: Codable {
         var format: Int
@@ -369,6 +371,7 @@ struct PadSettings: Equatable, Sendable {
             c.gyro = player?.gyro[m]
             c.sticks = player?.sticks[m] ?? [:]
             c.camera = player?.camera[m]
+            c.wings = mode == .pair && known?.wings == true   // the game's need, whichever controller it is played with
             c.lock = (player?.lock[m] ?? builtIn?.lock?[m]).flatMap(PadButton.init(rawValue:)).flatMap { mode.has($0) ? $0 : nil }
             for (button, label) in builtIn?.labels?[m] ?? [:] { c.buttons[button] = ButtonTweak(label: label) }
             for (button, tweak) in player?.buttons[m] ?? [:] {
@@ -401,6 +404,8 @@ struct PadCustom: Equatable, Sendable {
     var camera: CameraArea?
     /// The button the lock key holds; nil for the one the player presses.
     var lock: PadButton?
+    /// It has the key that makes the phone a pair of wings.
+    var wings = false
 }
 
 extension PadMode {
@@ -413,6 +418,9 @@ extension PadMode {
         case .right?: return styles & 0b10000 != 0
         }
     }
+
+    /// A game that takes a pair and nothing smaller or bigger now: one with `wings` is flying.
+    static func pairOnly(_ styles: UInt32) -> Bool { styles & 0b00100 != 0 && styles & 0b11001 == 0 }
 
     /// How to hold the phone for a game that takes `styles` now (0: not known) and wants a Joy-Con on its own held as `hold`
     /// says: as preferred while that fits.

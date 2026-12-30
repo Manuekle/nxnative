@@ -95,12 +95,12 @@ fun PadBodies(layout: PadLayout, theme: PadTheme) {
 }
 
 @Composable
-fun PadControls(layout: PadLayout, theme: PadTheme, frame: InputFrame) {
-    for (c in layout.controls) ControlView(c, theme, frame, Modifier.at(c.center, c.halfSize))
+fun PadControls(layout: PadLayout, theme: PadTheme, frame: InputFrame, flying: Boolean = false) {
+    for (c in layout.controls) ControlView(c, theme, frame, Modifier.at(c.center, c.halfSize), flying)
 }
 
 @Composable
-fun ControlView(control: Control, theme: PadTheme, frame: InputFrame, modifier: Modifier = Modifier) = when (val kind = control.kind) {
+fun ControlView(control: Control, theme: PadTheme, frame: InputFrame, modifier: Modifier = Modifier, flying: Boolean = false) = when (val kind = control.kind) {
     is Control.Kind.Key -> KeyView(kind.shape, kind.cap, kind.key in frame.keys, theme, modifier, frame.shifted, kind.key in frame.locked)
     is Control.Kind.Keys -> Box(modifier) {
         val c = kind.cluster
@@ -113,9 +113,12 @@ fun ControlView(control: Control, theme: PadTheme, frame: InputFrame, modifier: 
         val left = kind.side == Side.LEFT
         StickView(kind.ring, kind.knob, frame[kind.side], PadKey.Button(if (left) PadButton.LS else PadButton.RS) in frame.keys, theme.accent(kind.side), theme, modifier)
     }
-    is Control.Kind.Action -> if (kind.action == PadAction.LOCK) LockKey(
-        kind.radius, control.caption, control.holds?.let { PadKey.Button(it) in frame.locked } ?: frame.locked.isNotEmpty(), frame.arming, theme, modifier,
-    ) else MenuKey(kind.radius, theme, if (kind.action == PadAction.MENU) Icon.GEAR else Icon.SWITCH, modifier)
+    is Control.Kind.Action -> when (kind.action) {
+        PadAction.LOCK -> LockKey(kind.radius, control.caption, control.holds?.let { PadKey.Button(it) in frame.locked } ?: frame.locked.isNotEmpty(), frame.arming, theme, modifier)
+        PadAction.MENU -> MenuKey(kind.radius, theme, Icon.GEAR, modifier)
+        PadAction.SWITCH_GAME -> MenuKey(kind.radius, theme, Icon.SWITCH, modifier)
+        PadAction.FLY -> MenuKey(kind.radius, theme, Icon.WINGS, modifier, on = flying)
+    }
     is Control.Kind.Screen -> TouchScreenView(frame.touches, theme, modifier)
     is Control.Kind.Camera -> CameraAreaView(kind.size, frame[kind.side], theme, modifier)
 }
@@ -224,6 +227,10 @@ private fun DrawScope.symbol(symbol: Symbol, color: Color) {
             drawRoundRect(color, Offset(0f, (w - t) / 2), Size(w, t), CornerRadius(t / 2))
             if (symbol == Symbol.PLUS) drawRoundRect(color, Offset((w - t) / 2, 0f), Size(t, w), CornerRadius(t / 2))
         }
+        Symbol.FLAP -> {
+            corners(0.5f to 0.02f, 0.8f to 0.38f, 0.2f to 0.38f)
+            corners(0.5f to 0.98f, 0.8f to 0.62f, 0.2f to 0.62f)
+        }
         Symbol.DOT -> drawCircle(color, w * 0.56f)
         Symbol.HOUSE -> {
             corners(0.5f to 0.06f, 0.98f to 0.5f, 0.02f to 0.5f)
@@ -267,10 +274,10 @@ private fun StickView(ring: Double, knob: Double, value: Vec2, clicked: Boolean,
 }
 
 @Composable
-private fun MenuKey(radius: Double, theme: PadTheme, icon: Icon, modifier: Modifier) = Box(
+private fun MenuKey(radius: Double, theme: PadTheme, icon: Icon, modifier: Modifier, on: Boolean = false) = Box(
     modifier.shade(CircleShape, (if (theme.light) Wii.shadow else Color.Black).copy(alpha = 0.2f), 3.dp, 2.dp)
-        .background(theme.key, CircleShape).border(if (theme.light) 2.dp else 1.dp, theme.keyEdge, CircleShape), Alignment.Center,
-) { Sign(icon, (radius * 1.15).dp, if (theme.light) Wii.textStrong else theme.label.copy(alpha = 0.85f)) }
+        .background(if (on) theme.keyPressed else theme.key, CircleShape).border(if (theme.light) 2.dp else 1.dp, if (on) theme.keyPressedEdge else theme.keyEdge, CircleShape), Alignment.Center,
+) { Sign(icon, (radius * 1.15).dp, if (on) theme.labelPressed else if (theme.light) Wii.textStrong else theme.label.copy(alpha = 0.85f)) }
 
 /** The lock key: lit while a key is locked, ringed while it waits for the key to lock. Its caption says what it holds. */
 @Composable

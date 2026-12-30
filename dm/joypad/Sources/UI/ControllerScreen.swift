@@ -12,7 +12,7 @@ struct ControllerScreen: View {
         let theme = PadTheme.named(settings.theme)
         GeometryReader { geo in
             let layout = PadLayout.make(mode: model.mode, size: geo.size, insets: Self.safeInsets(geo.safeAreaInsets), scale: CGFloat(settings.scale),
-                                        switcher: model.sessions.count > 1, custom: settings.custom(model.mode))
+                                        switcher: model.sessions.count > 1, flying: model.flying, custom: settings.custom(model.mode))
             ZStack(alignment: .topLeading) {
                 if theme.light { WiiStripes() } else { theme.backdrop }
                 PadBodiesView(layout: layout, theme: theme)
@@ -20,7 +20,7 @@ struct ControllerScreen: View {
                     .position(layout.lightsCenter)
                 StatusView(width: layout.statusWidth, theme: theme)
                     .position(layout.statusCenter)
-                PadControlsLayer(layout: layout, theme: theme)   // over them: the touch screen area lies in the middle too
+                PadControlsLayer(layout: layout, theme: theme, flying: model.flying)   // over them: the touch screen area lies in the middle too
                 TouchSurface(layout: layout,
                              options: TouchOptions(deadzone: CGFloat(settings.deadzone), floating: settings.floatingSticks, pressHaptics: settings.pressHaptics),
                              onFrame: { model.update($0) },
@@ -29,6 +29,7 @@ struct ControllerScreen: View {
                                  case .menu: showMenu = true
                                  case .lock: model.toggleLock()
                                  case .switchGame: model.switchToNextGame()
+                                 case .fly: model.toggleFlying()
                                  }
                              })
             }
@@ -77,9 +78,10 @@ private struct PadControlsLayer: View {
     @Environment(AppModel.self) private var model
     let layout: PadLayout
     let theme: PadTheme
+    let flying: Bool
 
     var body: some View {
-        PadControlsView(layout: layout, theme: theme, frame: model.frame)
+        PadControlsView(layout: layout, theme: theme, frame: model.frame, flying: flying)
     }
 }
 

@@ -5,6 +5,7 @@ import io.github.nxnative.pad.input.KeyMapper
 import io.github.nxnative.pad.input.MotionFrame
 import io.github.nxnative.pad.input.RumbleMixer
 import io.github.nxnative.pad.input.Shaker
+import io.github.nxnative.pad.input.Wings
 import io.github.nxnative.pad.input.apply
 import io.github.nxnative.pad.layout.Control
 import io.github.nxnative.pad.layout.Insets
@@ -111,6 +112,36 @@ class ParityTest {
         }
     }
 
+    @Test fun flights() {
+        val settings = PadSettings.resolve(PadSettings(), BuiltInProfile.named("0100965017338000", games), null)
+        for (v in vectors.getJSONArray("flights").objects()) {
+            val what = "flying ${v.getBoolean("flying")} ${v.getDouble("width")}"
+            val layout = PadLayout.make(PadMode.PAIR, Sz(v.getDouble("width"), v.getDouble("height")), Insets(v.getDouble("top"), v.getDouble("leading"), v.getDouble("bottom"), v.getDouble("trailing")),
+                                        custom = settings.custom(PadMode.PAIR), flying = v.getBoolean("flying"))
+            val controls = v.getJSONArray("controls").objects()
+            assertEquals(what, controls.map { it.getString("id") }, layout.controls.map { it.id })
+            for ((e, c) in controls zip layout.controls)
+                near("$what ${c.id}", doubleArrayOf(e.getDouble("x"), e.getDouble("y"), e.getDouble("w"), e.getDouble("h")), doubleArrayOf(c.center.x, c.center.y, c.halfSize.w, c.halfSize.h))
+        }
+        for (styles in 0L until 64L) assertEquals("styles $styles", styles in vectors.getJSONArray("pairOnly").doubles().map { it.toLong() }, PadMode.pairOnly(styles))
+    }
+
+    @Test fun wings() {
+        val wings = Wings()
+        val steps = vectors.getJSONArray("wings")
+        for (i in 0 until steps.length()) {
+            val v = steps.getJSONArray(i).doubles()
+            val time = 50 + i / 100.0
+            val gravity = Vec3(v[0].toFloat(), v[1].toFloat(), v[2].toFloat())
+            val push = v[3].toFloat()
+            wings.set(v[4] == 1.0, v[5] == 1.0, time)
+            val acc = Vec3(gravity.x + gravity.x * push, gravity.y + gravity.y * push, gravity.z + gravity.z * push)
+            val (a, r) = wings.next(acc, gravity, time)
+            // The file has the way in to three places
+            near("wings at $i", v.copyOfRange(6, 12), doubleArrayOf(a.x.toDouble(), a.y.toDouble(), a.z.toDouble(), r.x.toDouble(), r.y.toDouble(), r.z.toDouble()), 0.02)
+        }
+    }
+
     @Test fun profiles() {
         assertEquals(player, GameProfile.of(JSONObject(player.json().toString())))
         for (v in vectors.getJSONArray("resolved").objects()) {
@@ -120,6 +151,7 @@ class ParityTest {
             assertEquals(v.getDouble("steady"), s.tuning.steady, 1e-9)
             assertEquals(v.getDouble("hits"), s.tuning.hits, 1e-9)
             assertEquals(v.getInt("players"), g.players ?: 0)
+            assertEquals(v.getJSONArray("wings").strings(), PadMode.entries.filter { s.custom(it).wings }.map { it.id })
         }
         val spanish = BuiltInProfile.load(File(System.getProperty("nxpad.vectors")!!).resolveSibling("games.json").readText(), "es")
         for (v in vectors.getJSONArray("spanish").objects()) {

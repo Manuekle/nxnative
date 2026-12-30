@@ -37,6 +37,7 @@ class MotionSource(context: Context) : MotionFeed, SensorEventListener {
     private var rotation = 1
     private var mode = PadMode.PAIR
     private val shaker = Shaker()
+    private var wings: Wings? = null
     private var latest = Reading()
     private var lastNs = 0L
     private var sending = true
@@ -78,15 +79,22 @@ class MotionSource(context: Context) : MotionFeed, SensorEventListener {
     /** The Shake key went down or up. */
     fun setShake(on: Boolean) = synchronized(lock) { shaker.set(on, SystemClock.elapsedRealtimeNanos() / 1e9) }
 
+    /** The phone is a pair of wings, level as it is held now, or a controller. */
+    fun setFlying(on: Boolean) = synchronized(lock) { if (on != (wings != null)) wings = if (on) Wings() else null }
+
+    /** The keys that flap a wing went down or up. */
+    fun setWings(left: Boolean, right: Boolean) = synchronized(lock) { wings?.set(left, right, SystemClock.elapsedRealtimeNanos() / 1e9) }
+
     /** Whether the game gets the phone's motion; without it only a shake goes out (the motion test runs the sensors either way). */
     fun setSending(on: Boolean) = synchronized(lock) { sending = on }
 
     fun reading(): Reading = synchronized(lock) { latest }
 
-    /** A shake goes on without a sensor too (motion off, or none). */
+    /** A shake or a wing's flap goes on without a sensor too (motion off, or none). */
     override fun drain(max: Int): List<MotionSample> = synchronized(lock) {
         val now = SystemClock.elapsedRealtimeNanos()
         if (shaker.active(now / 1e9) && (!sending || now > lastNs + 50_000_000)) return listOf(sample(Vec3(0f, 0f, -1f), Vec3(), now))
+        wings?.let { if (!sending || now > lastNs + 50_000_000) return listOf(MotionSample(now, Vec3(0f, 0f, -1f), it.rotation(now / 1e9))) }
         val out = if (sending) pending.takeLast(max) else emptyList()
         pending.clear()
         out
@@ -116,9 +124,10 @@ class MotionSource(context: Context) : MotionFeed, SensorEventListener {
         val time = if (abs(now - stamp) < 500_000_000) stamp else now
         val a = MotionFrame.phoneToPicture(acc, rotation)
         val r = MotionFrame.phoneToPicture(rot, rotation)
-        latest = Reading(a, r, latest.count + 1, MotionFrame.phoneToPicture(gravity, rotation))
+        val g = MotionFrame.phoneToPicture(gravity, rotation)
+        latest = Reading(a, r, latest.count + 1, g)
         lastNs = time
-        pending.addLast(sample(a, r, time))
+        pending.addLast(wings?.next(a, g, time / 1e9)?.let { (acc, rot) -> MotionSample(time, acc, rot) } ?: sample(a, r, time))
         while (pending.size > 16) pending.removeFirst()
     }
 

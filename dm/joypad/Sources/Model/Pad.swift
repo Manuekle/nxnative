@@ -141,6 +141,9 @@ enum PadButton: String, CaseIterable, Hashable, Sendable {
 enum PadKey: Hashable, Sendable {
     case button(PadButton)
     case extra(String)
+
+    /// The keys that flap one wing (Wings), on the controller while the phone flies.
+    static func wing(_ side: Side) -> PadKey { .extra("wing." + side.id) }
 }
 
 /// What the fingers on the screen hold right now, in the frame of the picture the phone draws:
