@@ -1,6 +1,7 @@
 package io.github.nxnative.pad
 
 import android.graphics.Bitmap
+import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -31,6 +32,9 @@ import io.github.nxnative.pad.layout.PadLayout
 import io.github.nxnative.pad.layout.Pt
 import io.github.nxnative.pad.link.Endpoint
 import io.github.nxnative.pad.link.HostBrowser
+import io.github.nxnative.pad.link.LinkStatus
+import io.github.nxnative.pad.link.Wire
+import io.github.nxnative.pad.link.WireWriter
 import io.github.nxnative.pad.model.BuiltInProfile
 import io.github.nxnative.pad.model.ButtonTweak
 import io.github.nxnative.pad.model.CameraArea
@@ -62,8 +66,15 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 /** Every screen as the phone draws it, driven as a player would; the pictures go to app/build/screens. */
 @RunWith(RobolectricTestRunner::class)
@@ -96,7 +107,7 @@ class ScreensTest {
         compose.waitForIdle()
     }
 
-    private fun host(name: String, game: String, tid: String, mac: Long) = HostBrowser.Host.of(name, java.net.InetAddress.getByName("127.0.0.1"), 9,
+    private fun host(name: String, game: String, tid: String, mac: Long, port: Int = 9) = HostBrowser.Host.of(name, java.net.InetAddress.getByName("127.0.0.1"), port,
         mapOf("game" to game.toByteArray(), "tid" to tid.toByteArray(), "mac" to "%016x".format(mac).toByteArray(), "host" to "Studio Mac".toByteArray()))
 
     @Test fun games() {
@@ -145,6 +156,50 @@ class ScreensTest {
         picture("connect-closed")
         compose.onNodeWithText("Clear closed games").performScrollTo().performClick()
         assertEquals(listOf(mk8.key), PairStore(app).mac(7)!!.games.map { it.id })
+    }
+
+    /** A game that is off the network but answers is played on; it is let go once it is silent too. */
+    @Test fun aGameThatStillAnswersIsKept() {
+        val heard = CopyOnWriteArrayList<Int>()
+        val socket = DatagramSocket(0, InetAddress.getByName("127.0.0.1"))
+        fun kind(p: DatagramPacket) = p.data[5].toInt() and 0xff
+        val game = Thread {
+            val p = DatagramPacket(ByteArray(2048), 2048)
+            while (true) {
+                p.length = p.data.size
+                try { socket.receive(p) } catch (_: IOException) { return@Thread }
+                heard += kind(p)
+                val answer = when (kind(p)) {
+                    Wire.HELLO -> WireWriter(Wire.WELCOME, 1).run { u8(1); u8(3); u8(0); u8(0); string("Test Game", 32); data() }
+                    Wire.PING -> WireWriter(Wire.PONG, 2).run { bytes(p.data.copyOfRange(12, 20)); data() }
+                    else -> continue
+                }
+                socket.send(DatagramPacket(answer, answer.size, p.socketAddress))
+            }
+        }.apply { isDaemon = true; start() }
+        /** The phone's clock goes on by [ms], its link's thread keeping up. */
+        fun pass(ms: Int) = repeat(ms / 100) {
+            shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
+            Thread.sleep(15)
+        }
+        show()
+        compose.runOnUiThread {
+            model.store.add(7, "Studio Mac", ByteArray(32) { 1 })
+            model.browser.update(listOf(host("a", "Test Game", "0100000000000001", 7, socket.localPort)).associateBy { it.id })
+        }
+        val end = System.currentTimeMillis() + 8000
+        while (model.status != LinkStatus.Connected && System.currentTimeMillis() < end) pass(100)
+        assertEquals(LinkStatus.Connected, model.status)
+        compose.runOnUiThread { model.browser.update(emptyMap()) }
+        pass(6000)
+        assertEquals(LinkStatus.Connected, model.status)
+        assertEquals(AppModel.Screen.CONTROLLER, model.screen)
+        assertFalse(Wire.BYE in heard)
+        socket.close()
+        game.join()
+        pass(9000)
+        assertTrue(model.sessions.isEmpty())
+        assertEquals(AppModel.Screen.CONNECT, model.screen)
     }
 
     @Test fun shiftCameraAndAStickThatPresses() {

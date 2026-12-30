@@ -592,12 +592,7 @@ final class AppModel {
                 missing[s.id] = Date()
             }
         }
-        if !missing.isEmpty {
-            Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 2_200_000_000)
-                self?.dropMissing()
-            }
-        }
+        if !missing.isEmpty { dropMissingSoon() }
         guard autoJoin, !offline, !suspended else { return }
         let wasEmpty = sessions.isEmpty
         var joined: [GameSession] = []
@@ -614,10 +609,20 @@ final class AppModel {
         }
     }
 
+    private func dropMissingSoon() {
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            self?.dropMissing()
+        }
+    }
+
+    /// Games off the network for 2 s are let go, but for one that still answers: a phone can lose sight of a game's advertisement
+    /// while the game is there. That one stays until it is silent too (its status, in `handle`).
     private func dropMissing() {
         guard !suspended else { return }
         let now = Date()
         for (id, since) in missing where now.timeIntervalSince(since) >= 2 {
+            if sessions.contains(where: { $0.id == id && $0.status == .connected }) { continue }
             missing[id] = nil
             if let s = sessions.first(where: { $0.id == id }) { endSession(id, notice: String(localized: "\(s.title) closed")) }
         }
@@ -752,6 +757,10 @@ final class AppModel {
             s.status = newStatus
             if newStatus != .connected { s.latencyMs = nil }
             if newStatus == .lost || newStatus == .connecting { s.info = nil }
+            if newStatus != .connected, missing[s.id] != nil {   // off the network, and silent now: 2 s to come back
+                missing[s.id] = Date()
+                dropMissingSoon()
+            }
         case .welcome(let welcome):
             // 255: the game takes a controller at its first button press (Press a button to join)
             s.player = welcome.player < 8 ? welcome.player : nil

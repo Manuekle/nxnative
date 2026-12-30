@@ -566,7 +566,7 @@ class AppModel(context: Context, private val phone: Phone) {
         for (s in sessions) if (!s.id.startsWith("address:")) {
             val host = hosts.firstOrNull { it.id == s.id }
             if (host == null) {
-                if (s.id !in missing) missing[s.id] = System.nanoTime()
+                if (s.id !in missing) missing[s.id] = SystemClock.elapsedRealtimeNanos()
                 continue
             }
             // Gone and back, or at another port: it opened again
@@ -575,10 +575,7 @@ class AppModel(context: Context, private val phone: Phone) {
                 s.link.reconnect(host.endpoint)
             }
         }
-        if (missing.isNotEmpty()) scope0.launch {
-            delay(2200)
-            dropMissing()
-        }
+        if (missing.isNotEmpty()) dropMissingSoon()
         if (!profiles.autoJoin || offline) return
         val wasEmpty = sessions.isEmpty()
         val joined = hosts.filter { isPaired(it) && session(it) == null && it.id !in leftGames }.map(::startSession)
@@ -594,10 +591,20 @@ class AppModel(context: Context, private val phone: Phone) {
         }
     }
 
+    private fun dropMissingSoon() = scope0.launch {
+        delay(2200)
+        dropMissing()
+    }
+
+    /**
+     * Games off the network for 2 s are let go, but for one that still answers: a phone can lose sight of a game's advertisement
+     * while the game is there. That one stays until it is silent too (its status, in [handle]).
+     */
     private fun dropMissing() {
         if (suspended) return
-        val now = System.nanoTime()
+        val now = SystemClock.elapsedRealtimeNanos()
         for ((id, since) in missing.toMap()) if (now - since >= 2_000_000_000) {
+            if (sessions.any { it.id == id && it.status == LinkStatus.Connected }) continue
             missing -= id
             sessions.firstOrNull { it.id == id }?.let { endSession(id, tr("%@ closed", it.title)) }
         }
@@ -714,6 +721,10 @@ class AppModel(context: Context, private val phone: Phone) {
                 s.status = event.status
                 if (event.status != LinkStatus.Connected) s.latencyMs = null
                 if (event.status == LinkStatus.Lost || event.status == LinkStatus.Connecting) s.info = null
+                if (event.status != LinkStatus.Connected && s.id in missing) {   // off the network, and silent now: 2 s to come back
+                    missing[s.id] = SystemClock.elapsedRealtimeNanos()
+                    dropMissingSoon()
+                }
             }
             is LinkEvent.Welcome -> {
                 val w = event.message
