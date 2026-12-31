@@ -155,8 +155,8 @@ def info_plist(a, minos, icon):
          'CFBundleVersion': a.version or '1.0', 'CFBundleShortVersionString': a.version or '1.0', 'CFBundlePackageType': 'APPL', 'CFBundleExecutable': EXE,
          'CFBundleInfoDictionaryVersion': '6.0', 'LSMinimumSystemVersion': minos, 'LSArchitecturePriority': ['arm64'], 'NSHighResolutionCapable': True,
          'NSBluetoothAlwaysUsageDescription': 'Connect Switch 2 Joy-Con and Pro Controllers over Bluetooth.',
-         'NSLocalNetworkUsageDescription': 'Finds other players on this Wi-Fi for local play.',
-         'NSBonjourServices': ['_http._tcp'],   # lan_discovery.m: HTTP discovery on Wi-Fi (dm_lan_peers.h)
+         'NSLocalNetworkUsageDescription': 'Finds other players on this Wi-Fi for local play, and takes an iPhone running NX Pad as a controller.',
+         'NSBonjourServices': ['_http._tcp', '_nxpad._udp'],   # lan_discovery.m: HTTP discovery on Wi-Fi (dm_lan_peers.h)
          'LSApplicationCategoryType': a.category or 'public.app-category.games', 'LSSupportsGameMode': False, 'DMTitleID': a.title_id.upper(), 'DMRomfsMarker': a.marker or '', 'DMLanguage': a.lang or 'en-US', 'DMSaveSyncChoice': 1,
          # the launcher's commands for a front end (launcher.c; docs/frontends.md): an app without the key starts the game whatever it is given, so a front end asks only an app that lists one
          'DMLauncherCommands': ['update-prewarm']}

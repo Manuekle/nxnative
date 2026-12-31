@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The iPhone app's glyph (dm/joypad/Resources/AppIcon.icon/Assets/Glyph.svg): its 1024 units are the icon's visible 72 dp of 108. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="1536" android:viewportHeight="1536">
+    <group android:translateX="256" android:translateY="256">
+        <path android:fillColor="#FFFFFF" android:pathData="M232,-256H370V382A142,142 0 0,0 654,382V-256H792V382A280,280 0 0,1 232,382Z" />
+    </group>
+</vector>

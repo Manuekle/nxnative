@@ -53,6 +53,20 @@ int main(void) {
     CHECK(front_mac_screen_match_mode("") == FRONT_MAC_MATCH_AUTO, "empty -> auto");
     CHECK(front_mac_screen_match_mode("2") == FRONT_MAC_MATCH_AUTO, "other -> auto");
 
+    // A screen slower than the game takes a smaller mode of its shape
+    CHECK(front_mac_screen_slow(30, 60) == 1, "4K 30 Hz TV, 60 fps game -> slow");
+    CHECK(front_mac_screen_slow(50, 60) == 1, "50 Hz TV, 60 fps game -> slow");
+    CHECK(front_mac_screen_slow(59.94, 60) == 0, "59.94 Hz counts as 60");
+    CHECK(front_mac_screen_slow(30, 30) == 0, "30 Hz screen, 30 fps game -> as it is");
+    CHECK(front_mac_screen_slow(0, 60) == 0, "unknown rate -> as it is");
+    CHECK(front_mac_slow_better(3840, 2160, 1920, 1080, 60, 0, 0, 0) == 1, "1080p60 stands in for 4K30");
+    CHECK(front_mac_slow_better(3840, 2160, 2560, 1440, 60, 1920, 1080, 60) == 1, "more pixels win");
+    CHECK(front_mac_slow_better(3840, 2160, 1280, 720, 120, 1920, 1080, 60) == 0, "fewer pixels lose, whatever the rate");
+    CHECK(front_mac_slow_better(3840, 2160, 1920, 1080, 120, 1920, 1080, 60) == 1, "same size: the higher rate");
+    CHECK(front_mac_slow_better(3840, 2160, 1920, 1200, 60, 0, 0, 0) == 0, "another shape");
+    CHECK(front_mac_slow_better(1920, 1080, 3840, 2160, 60, 0, 0, 0) == 0, "never more pixels than now");
+    CHECK(front_mac_slow_better(3840, 2160, 960, 540, 60, 0, 0, 0) == 0, "never below 720 lines");
+
     // A variable-refresh mode is kept only by default, for 30/60 Hz requests, where the 120 Hz link paces it and no fixed >=120 Hz candidate exists
     CHECK(front_mac_keep_vrr(FRONT_MAC_MATCH_AUTO, 1, 60, 60, 1) == 1, "auto, VRR, 60 Hz req, fixed 60 candidate, 120 Hz link -> kept");
     CHECK(front_mac_keep_vrr(FRONT_MAC_MATCH_AUTO, 1, 30, 60, 1) == 1, "auto, VRR, 30 Hz req, fixed 60 candidate, 120 Hz link -> kept");

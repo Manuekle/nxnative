@@ -88,6 +88,7 @@ The Mac launcher only asks for access, so it never logs `discovery http`, and no
 ## Found on this game
 
 - [LAN rooms across nxnative devices](../../../docs/reference/services.md#lan-rooms-across-nxnative-devices).
+- [A TV at 4K 30 Hz shows a 60 fps game at half its pictures](../../../docs/reference/frame-rate.md#a-tv-at-4k-30-hz-shows-a-60-fps-game-at-half-its-pictures) (Mac over HDMI; the fix is not checked on a TV yet).
 
 - [Offline HTML startup overflows a small guest stack](../../../docs/reference/services.md#offline-html-startup-overflows-a-small-guest-stack): the Info screen (main menu, bottom row) crashed on 4.0.1. Checked on the Mac with 4.0.0 (2026-11-13): the page (`htmlcontents.htdocs/html/USen/index.html`) shows, B closes it (exit reason 1), it opens again and the menu takes input after.
 - [Offline pages moved by the Switch browser's focus navigation](../../../docs/reference/services.md#offline-pages-moved-by-the-switch-browsers-focus-navigation) (resolved): the Info page's D-pad and A did nothing (its entries are `tabindex` elements the Switch browser's spatial navigation moves), its clicks threw on `window.nx.playReport`, its footer icon drew as an empty square, and after a subpage B no longer closed it. Checked on the Mac with 4.0.0 (2026-11-13): the D-pad moves through Driving Techniques, Items and Battle with the page's own wraps, A opens each, the Items grid moves both ways, B goes back and from the index closes the page (exit reason 1), and the menu takes input after. The page's sounds (`nx.playSystemSe`) stay silent.

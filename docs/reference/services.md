@@ -778,6 +778,23 @@ Most service calls can be found before they crash, before the first boot or the 
 - **Fix:** `front_mac.m` and `DmGamepad.m` send SL and SR from **[** and **]**. `DM_KEYS` and `DM_CTL` accept `SL` and `SR`, and `DM_REC` writes them. When the game sets horizontal hold (`SetNpadJoyHoldType(Horizontal)`), `single_joy_fold` maps whole-controller `L`/`R` shoulders (as well as explicit `SL`/`SR`) to the chosen side's `SL`/`SR`, inverse-rotates the four sideways diamond positions (`A`/`B`/`X`/`Y` and D-pad equivalents) to upright Joy-Con buttons, and converts stick axes to that side's upright frame—covering lone iOS Joy-Cons, the iOS touch gamepad, extended gamepads on Mac and iOS, and keyboards. Vertical hold keeps the upright mapping, and `fill_joy` continues to take real Joy-Con state directly. `t_hid` checks both sides, horizontal and vertical mappings, FullKey filtering and the recording format.
 - **Found on:** [Super Mario Party 1.1.0](../../dm/games/010036B0034E4000/README.md).
 
+### A phone's single Joy-Con in a game that wants it upright
+
+- **Symptom:** with one Joy-Con of [NX Pad](../../dm/joypad/README.md), a motion mode reads swings, the stick and the buttons a quarter turn off, and half a turn off once the phone is stood up as the game's picture shows. The log has `hid supported controller styles 0x1a`, then `hid Joy-Con hold type 0`.
+- **Cause:** the app always drew a single Joy-Con sideways and turned its stick, buttons and motion to match. The host kept what the game says with `SetNpadJoyHoldType` (0 vertical, 1 horizontal) and never told the phone, so in vertical hold the phone went on sending a sideways Joy-Con.
+- **Fix:** `h_hid_HoldType` notes that the game has said it, `dm_game_players_get` gives it as `hold` (0 not said, 1 upright, 2 sideways), and NX Pad's GAME message carries it in a byte that was reserved. The app then shows the Joy-Con upright, the phone in portrait, and sends its stick, buttons and motion unturned. A game that never sets a hold type changes nothing on the phone; an older app ignores the byte.
+- **Found on:** [Super Mario Party Jamboree](../../dm/games/0100965017338000/README.md) (Rhythm Kitchen).
+- **Check:** `t_netpad`, `t_netpad_host.py` (the byte in GAME); in the apps, `profiles/vectors.json` (`dm/joypad/tools/vectors.sh --check`), and Android's `ParityTest`, `LinkTest` and `ScreensTest`.
+
+### A phone's single Joy-Con in a game that takes only pairs
+
+- **Symptom:** the picture flickers without end once the player changes [NX Pad](../../dm/joypad/README.md) from a pair to one Joy-Con. The log repeats `oe library applet: controller support` and `hid controller applet: 1 to 1 players wanted, 1 connected` with focus 2 and 1 around it, about 3,950 times in one session, after `hid supported controller styles 0x6`.
+- **Cause:** the game takes a pair (`0x6`: Handheld | JoyDual), so the host shows the one Joy-Con as a JoyDual npad with one half connected. Nintendo Switch Sports checks that every frame (`main+0xbc32dc`, v1.4.0): half a pair is no controller to it, and it opens `ShowControllerSupport` (`main+0x85fc2c`). The host answers at once that a player is there, nothing has changed, and the game asks again. A canceled answer opens it again too (`main+0x24cd630`). The app sent the player's pick as it was, whether or not the game takes it.
+- **Fix:** in the apps (NX Pad 0.6.5; no game has to be built again): one Joy-Con in a game that takes a pair and no single one is sent as both halves (`PadMode.standsForPair` / `played`, `PadSnapshot`'s `asPair`), while the phone keeps looking and being held as that one. It is the one Joy-Con again as soon as GAME says the game takes it. `oneHand` in a built-in profile makes that the default for a game whose pair is played with one hand too.
+- **Open:** the host still answers such a request with OK when the only controller is half a pair, so a real Joy-Con on its own, or an older NX Pad, is expected to loop the same way. `ctrl_support` (`hle_hid.c`) and `front_ctrl_support` (`front_mac.m`) would have to count only players whose Joy-Cons make up a style the game takes, and wait for the other half.
+- **Found on:** [Nintendo Switch Sports](../../dm/games/0100D2F00D5C0000/README.md) 1.4.0.
+- **Check:** `ScreensTest.oneJoyConPlaysAPairsGame` (Android: the whole app against a stand-in that takes `0x6`, then `0x1a`), `profiles/vectors.json` for both apps' rules (`following`, `asPair`). Not tried in the game yet.
+
 ### Live controller motion
 
 - **Symptom:** motion controls do nothing with a controller that has a gyroscope (Breath of the Wild: aiming with its Motion Controls option on); the six-axis sensor always lies flat.

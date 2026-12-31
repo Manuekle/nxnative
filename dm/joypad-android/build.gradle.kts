@@ -1,0 +1,5 @@
+// NX Pad for Android (README.md). AGP 9 brings its own Kotlin.
+plugins {
+    id("com.android.application") version "9.3.3" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
+}

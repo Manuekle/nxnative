@@ -103,6 +103,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << EOF
     <key>NSBonjourServices</key>
     <array>
         <string>_http._tcp</string>
+        <string>_nxpad._udp</string>
     </array>
 </dict>
 </plist>

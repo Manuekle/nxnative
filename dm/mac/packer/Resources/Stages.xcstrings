@@ -1,0 +1,336 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "GL shaders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shaders de OpenGL"
+          }
+        }
+      }
+    },
+    "IPA pack" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "empaquetar la IPA"
+          }
+        }
+      }
+    },
+    "Mac app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "app para Mac"
+          }
+        }
+      }
+    },
+    "Mac host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "motor para Mac"
+          }
+        }
+      }
+    },
+    "Mac shaders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shaders para Mac"
+          }
+        }
+      }
+    },
+    "Pipeline archive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "archivo de gráficos"
+          }
+        }
+      }
+    },
+    "Pipeline prebuild" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "preparar los gráficos"
+          }
+        }
+      }
+    },
+    "Vulkan shaders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shaders de Vulkan"
+          }
+        }
+      }
+    },
+    "app build" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "compilar la app"
+          }
+        }
+      }
+    },
+    "building" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "compilando"
+          }
+        }
+      }
+    },
+    "cache check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "revisando lo ya hecho"
+          }
+        }
+      }
+    },
+    "check %@ files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "revisar los archivos de %@"
+          }
+        }
+      }
+    },
+    "checking the inputs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "revisando los archivos"
+          }
+        }
+      }
+    },
+    "compiling" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "compilando"
+          }
+        }
+      }
+    },
+    "decompress NSZ" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "descomprimir NSZ"
+          }
+        }
+      }
+    },
+    "extract %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "extraer %@"
+          }
+        }
+      }
+    },
+    "extract DLC" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "extraer los DLC"
+          }
+        }
+      }
+    },
+    "heap check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "revisar la memoria"
+          }
+        }
+      }
+    },
+    "iOS shaders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shaders para iPhone y iPad"
+          }
+        }
+      }
+    },
+    "listing the files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "listando los archivos"
+          }
+        }
+      }
+    },
+    "pack %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "empaquetar %@"
+          }
+        }
+      }
+    },
+    "pack DLC" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "empaquetar los DLC"
+          }
+        }
+      }
+    },
+    "packing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "empaquetando"
+          }
+        }
+      }
+    },
+    "reading file heads" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "leyendo los archivos"
+          }
+        }
+      }
+    },
+    "rewrite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "adaptar el código"
+          }
+        }
+      }
+    },
+    "shader split" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "separar los shaders"
+          }
+        }
+      }
+    },
+    "starting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "empezando"
+          }
+        }
+      }
+    },
+    "unpack %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desempaquetar %@"
+          }
+        }
+      }
+    },
+    "unpack DLC" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desempaquetar los DLC"
+          }
+        }
+      }
+    },
+    "unpacking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desempaquetando"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

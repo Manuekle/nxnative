@@ -1,0 +1,3034 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
+    },
+    "\"Send the phone's gyro\" is off: the game does not get any of this." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Enviar el giroscopio del teléfono» está apagado: al juego no le llega nada de esto."
+          }
+        }
+      }
+    },
+    "%@" : {
+      "shouldTranslate" : false
+    },
+    "%@ closed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se cerró"
+          }
+        }
+      }
+    },
+    "%@ is open: ⇄ switches to it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está abierto: ⇄ cambia a él"
+          }
+        }
+      }
+    },
+    "%@ is the latest version." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La %@ es la última versión."
+          }
+        }
+      }
+    },
+    "%@ was not found" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró %@"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "%@ · %@" : {
+      "shouldTranslate" : false
+    },
+    "%@ · 1 player" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 1 jugador"
+          }
+        }
+      }
+    },
+    "%@ · 1 to %lld players" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · de 1 a %lld jugadores"
+          }
+        }
+      }
+    },
+    "%@ · linked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · vinculado"
+          }
+        }
+      }
+    },
+    "%@ · open it on %@ to play" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · ábrelo en %@ para jugar"
+          }
+        }
+      }
+    },
+    "%@ · pair once to play" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · vincúlalo una vez para jugar"
+          }
+        }
+      }
+    },
+    "%@ · player %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · jugador %lld"
+          }
+        }
+      }
+    },
+    "%@ · update this game to play with NX Pad" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · actualiza este juego para jugar con NX Pad"
+          }
+        }
+      }
+    },
+    "%lld games open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld juegos abiertos"
+          }
+        }
+      }
+    },
+    "%lld phones" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld teléfonos"
+          }
+        }
+      }
+    },
+    "%lld samples a second" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lecturas por segundo"
+          }
+        }
+      }
+    },
+    "1 to %lld players on one Mac, each with a phone or another controller." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 1 a %lld jugadores en un Mac, cada uno con un teléfono u otro mando."
+          }
+        }
+      }
+    },
+    "A camera area" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zona de cámara"
+          }
+        }
+      }
+    },
+    "A direction with a button no longer moves the game's stick that way. All the way: a button more at full tilt, to run for example." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una dirección con botón ya no mueve la palanca del juego hacia ese lado. A fondo: un botón más al inclinarla del todo, por ejemplo para correr."
+          }
+        }
+      }
+    },
+    "A floating stick starts where your thumb lands. Tap a stick to click it; tap it, then touch it again and hold to keep it clicked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una palanca flotante empieza donde pones el pulgar. Toca una palanca para pulsarla; tócala y vuelve a tocarla manteniendo el dedo para dejarla pulsada."
+          }
+        }
+      }
+    },
+    "A game that is not here gets its own profile the first time the phone sees it open." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si un juego no está aquí, aparece la primera vez que el teléfono lo ve abierto."
+          }
+        }
+      }
+    },
+    "A paired Mac's games show up and are joined as soon as they open. A Mac pairs once, with the code its game shows: Controllers > Pair Phone…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los juegos de un Mac vinculado aparecen y se conectan en cuanto se abren. Cada Mac se vincula una sola vez, con el código que muestra su juego: Controllers > Pair Phone…"
+          }
+        }
+      }
+    },
+    "A shift button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un botón Shift"
+          }
+        }
+      }
+    },
+    "A shift button presses nothing by itself: while you hold it, the other buttons do what you pick for them under While Shift is held." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un botón Shift no pulsa nada por sí solo: mientras lo mantienes, los demás botones hacen lo que elijas para ellos en «Con Shift pulsado»."
+          }
+        }
+      }
+    },
+    "About" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca de"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir"
+          }
+        }
+      }
+    },
+    "Add and more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir y más"
+          }
+        }
+      }
+    },
+    "Added button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botón añadido"
+          }
+        }
+      }
+    },
+    "Address (192.168.1.20 or mac.local:48620)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección (192.168.1.20 o mac.local:48620)"
+          }
+        }
+      }
+    },
+    "Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra vez"
+          }
+        }
+      }
+    },
+    "Aim" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apuntar"
+          }
+        }
+      }
+    },
+    "All the way" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A fondo"
+          }
+        }
+      }
+    },
+    "Allow Local Network access for NX Pad in Settings to find games." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite el acceso a la red local para NX Pad en Ajustes para encontrar juegos."
+          }
+        }
+      }
+    },
+    "Always" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siempre"
+          }
+        }
+      }
+    },
+    "Android asks you first. If it says NX Pad may not install apps, allow it in the settings it opens and come back." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android te pregunta antes. Si dice que NX Pad no puede instalar apps, permítelo en los ajustes que abre y vuelve."
+          }
+        }
+      }
+    },
+    "Another button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro botón"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrás"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Back to a plain stick" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a la palanca normal"
+          }
+        }
+      }
+    },
+    "Back to games" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a los juegos"
+          }
+        }
+      }
+    },
+    "Bigger" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más grande"
+          }
+        }
+      }
+    },
+    "Blast" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explosión"
+          }
+        }
+      }
+    },
+    "Bumps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baches"
+          }
+        }
+      }
+    },
+    "Button %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botón %@"
+          }
+        }
+      }
+    },
+    "Buttons it holds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botones que mantiene"
+          }
+        }
+      }
+    },
+    "Camera area" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zona de cámara"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Capture" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura"
+          }
+        }
+      }
+    },
+    "Change by itself when the game asks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar solo cuando el juego lo pida"
+          }
+        }
+      }
+    },
+    "Change mine" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el mío"
+          }
+        }
+      }
+    },
+    "Change the buttons…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar los botones…"
+          }
+        }
+      }
+    },
+    "Clear closed games" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar los juegos cerrados"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        }
+      }
+    },
+    "Coin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moneda"
+          }
+        }
+      }
+    },
+    "Colors" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colores"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar"
+          }
+        }
+      }
+    },
+    "Connect by address…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar por dirección…"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando…"
+          }
+        }
+      }
+    },
+    "Controller" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mando"
+          }
+        }
+      }
+    },
+    "Controller for this game" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mando para este juego"
+          }
+        }
+      }
+    },
+    "Custom" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizado"
+          }
+        }
+      }
+    },
+    "Dead zone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zona muerta"
+          }
+        }
+      }
+    },
+    "Default" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal"
+          }
+        }
+      }
+    },
+    "Default controller" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mando normal"
+          }
+        }
+      }
+    },
+    "Delete it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrarlo"
+          }
+        }
+      }
+    },
+    "Delete my controller for this game" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar mi mando de este juego"
+          }
+        }
+      }
+    },
+    "Delete your own controller for this game?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Borrar tu mando personalizado de este juego?"
+          }
+        }
+      }
+    },
+    "Direction buttons" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botones de dirección"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
+    "Down" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abajo"
+          }
+        }
+      }
+    },
+    "Downloading NX Pad %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando NX Pad %@…"
+          }
+        }
+      }
+    },
+    "Each game has its controller: NX Pad's for it, the default one or your own. What follows is the default one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada juego tiene su mando: el que NX Pad trae para él, el normal o el tuyo. Lo que sigue es el normal."
+          }
+        }
+      }
+    },
+    "Engine" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motor"
+          }
+        }
+      }
+    },
+    "Every way" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En todas direcciones"
+          }
+        }
+      }
+    },
+    "Feel the vibration" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentir la vibración"
+          }
+        }
+      }
+    },
+    "Flip left and right" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invertir izquierda y derecha"
+          }
+        }
+      }
+    },
+    "Flip up and down" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invertir arriba y abajo"
+          }
+        }
+      }
+    },
+    "Floating sticks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palancas flotantes"
+          }
+        }
+      }
+    },
+    "For a game that reads no motion. Steering wheel: turn the phone and the stick goes that way, level is straight. Aim: sweep the phone and the stick follows while it moves. Your thumb still works. If the game reads motion too, turn off Send the phone's gyro in its profile." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para juegos que no usan el movimiento. Volante: gira el teléfono y la palanca va hacia ese lado; recto es de frente. Apuntar: mueve el teléfono y la palanca lo sigue mientras se mueve. El pulgar sigue funcionando. Si el juego también lee el movimiento, apaga «Enviar el giroscopio del teléfono» en su perfil."
+          }
+        }
+      }
+    },
+    "For games without a profile of their own" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para los juegos sin perfil propio"
+          }
+        }
+      }
+    },
+    "Forget" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvidar"
+          }
+        }
+      }
+    },
+    "Forget %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidar %@?"
+          }
+        }
+      }
+    },
+    "Game" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juego"
+          }
+        }
+      }
+    },
+    "Game profile" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil del juego"
+          }
+        }
+      }
+    },
+    "Game profiles" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfiles de juego"
+          }
+        }
+      }
+    },
+    "Game rumble" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vibración del juego"
+          }
+        }
+      }
+    },
+    "Games" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juegos"
+          }
+        }
+      }
+    },
+    "Goes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se mueve"
+          }
+        }
+      }
+    },
+    "Gray" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gris"
+          }
+        }
+      }
+    },
+    "Hide" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar"
+          }
+        }
+      }
+    },
+    "Hits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Golpes"
+          }
+        }
+      }
+    },
+    "How to hold the phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo sostener el teléfono"
+          }
+        }
+      }
+    },
+    "If the aim drifts by itself, lay the phone down for a few seconds: NX Pad learns the gyroscope's error and takes it off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la mira se mueve sola, deja el teléfono quieto sobre la mesa unos segundos: NX Pad aprende el error del giroscopio y lo quita."
+          }
+        }
+      }
+    },
+    "In its menu bar: Controllers > Pair Phone… (⌘⇧N)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En su barra de menús: Controllers > Pair Phone… (⌘⇧N)."
+          }
+        }
+      }
+    },
+    "Install" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar"
+          }
+        }
+      }
+    },
+    "It keeps a button pressed without your finger, such as the one that accelerates. With a button picked here, one tap locks it and another lets it go. With The one I press: hold a button and tap the lock, or tap the lock and then the button. A tap on the locked button lets it go too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantiene un botón pulsado sin tu dedo, por ejemplo el de acelerar. Si eliges aquí un botón, un toque lo bloquea y otro lo suelta. Con «El que yo pulse»: mantén un botón y toca el candado, o toca el candado y luego el botón. Tocar el botón bloqueado también lo suelta."
+          }
+        }
+      }
+    },
+    "It works" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona"
+          }
+        }
+      }
+    },
+    "Join open games by themselves" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar solo a los juegos abiertos"
+          }
+        }
+      }
+    },
+    "Joining %@…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrando en %@…"
+          }
+        }
+      }
+    },
+    "Latency" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latencia"
+          }
+        }
+      }
+    },
+    "Leave test" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salir de la prueba"
+          }
+        }
+      }
+    },
+    "Left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izquierda"
+          }
+        }
+      }
+    },
+    "Left Joy-Con" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joy-Con izquierdo"
+          }
+        }
+      }
+    },
+    "Left Joy-Con, upright" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joy-Con izquierdo, en vertical"
+          }
+        }
+      }
+    },
+    "Left stick" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palanca izquierda"
+          }
+        }
+      }
+    },
+    "Lock button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botón de bloqueo"
+          }
+        }
+      }
+    },
+    "Locks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquea"
+          }
+        }
+      }
+    },
+    "Locks with a tap" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se bloquea con un toque"
+          }
+        }
+      }
+    },
+    "Locks with a tap: it stays pressed when you lift your finger, until you tap it again. Turbo: ten presses a second." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se bloquea con un toque: sigue pulsado al levantar el dedo, hasta que lo tocas otra vez. Turbo: diez pulsaciones por segundo."
+          }
+        }
+      }
+    },
+    "Look for updates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar actualizaciones"
+          }
+        }
+      }
+    },
+    "Looking for games on this network…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando juegos en esta red…"
+          }
+        }
+      }
+    },
+    "Looking for updates…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando actualizaciones…"
+          }
+        }
+      }
+    },
+    "Mac" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
+          }
+        }
+      }
+    },
+    "Made for this game: each button says what it does" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hecho para este juego: cada botón dice lo que hace"
+          }
+        }
+      }
+    },
+    "Make it A B X Y" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarla como A B X Y"
+          }
+        }
+      }
+    },
+    "Make it a shift button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarlo como botón Shift"
+          }
+        }
+      }
+    },
+    "Make it the direction buttons" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarla como botones de dirección"
+          }
+        }
+      }
+    },
+    "Make your own: move and change any button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz el tuyo: mueve y cambia cualquier botón"
+          }
+        }
+      }
+    },
+    "Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menú"
+          }
+        }
+      }
+    },
+    "Mode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo"
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más"
+          }
+        }
+      }
+    },
+    "More for this game" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más opciones de este juego"
+          }
+        }
+      }
+    },
+    "More games are open: ⇄ switches between them" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay más juegos abiertos: ⇄ cambia entre ellos"
+          }
+        }
+      }
+    },
+    "Motion" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movimiento"
+          }
+        }
+      }
+    },
+    "Motion and vibration" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movimiento y vibración"
+          }
+        }
+      }
+    },
+    "Motion as a stick" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El movimiento como palanca"
+          }
+        }
+      }
+    },
+    "Move a stick by tilting the phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover una palanca inclinando el teléfono"
+          }
+        }
+      }
+    },
+    "Move a stick with the phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover una palanca con el teléfono"
+          }
+        }
+      }
+    },
+    "Moves the stick" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve la palanca"
+          }
+        }
+      }
+    },
+    "NX Pad %@ is out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya salió NX Pad %@"
+          }
+        }
+      }
+    },
+    "NX Pad %@ is ready to install" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NX Pad %@ lista para instalar"
+          }
+        }
+      }
+    },
+    "NX Pad is up to date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NX Pad está al día"
+          }
+        }
+      }
+    },
+    "NX Pad may not use the camera. Type the numbers, or allow it in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NX Pad no puede usar la cámara. Escribe los números, o permítelo en Ajustes."
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "NX Pad's profile" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil de NX Pad"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre"
+          }
+        }
+      }
+    },
+    "Name on the button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre en el botón"
+          }
+        }
+      }
+    },
+    "Neon blue and red" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azul y rojo neón"
+          }
+        }
+      }
+    },
+    "Neon green and pink" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde y rosa neón"
+          }
+        }
+      }
+    },
+    "Neon purple and orange" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morado y naranja neón"
+          }
+        }
+      }
+    },
+    "Next game" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente juego"
+          }
+        }
+      }
+    },
+    "No Mac answered. Open a game on your Mac and its Controllers > Pair Phone… window, on the same Wi-Fi as this phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún Mac respondió. Abre un juego en tu Mac y su ventana Controllers > Pair Phone…, en la misma Wi-Fi que este teléfono."
+          }
+        }
+      }
+    },
+    "No Mac yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay ningún Mac."
+          }
+        }
+      }
+    },
+    "No game open right now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no hay ningún juego abierto"
+          }
+        }
+      }
+    },
+    "No game played yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no has jugado a ningún juego"
+          }
+        }
+      }
+    },
+    "No network" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin red"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "No pairing window is open. In the game on your Mac, choose Controllers > Pair Phone…, then type the code it shows." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ninguna ventana para vincular abierta. En el juego de tu Mac, elige Controllers > Pair Phone… y escribe el código que muestra."
+          }
+        }
+      }
+    },
+    "Not connected" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión"
+          }
+        }
+      }
+    },
+    "Not now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
+          }
+        }
+      }
+    },
+    "Nothing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada"
+          }
+        }
+      }
+    },
+    "Nothing else" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada más"
+          }
+        }
+      }
+    },
+    "Nothing more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada más"
+          }
+        }
+      }
+    },
+    "Now playing %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora juegas a %@"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagado"
+          }
+        }
+      }
+    },
+    "Offline test" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba sin conexión"
+          }
+        }
+      }
+    },
+    "On the Mac, open a game built with nxnative." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el Mac, abre un juego hecho con nxnative."
+          }
+        }
+      }
+    },
+    "Once for each Mac: then NX Pad joins its games by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez por cada Mac: luego NX Pad entra solo en sus juegos."
+          }
+        }
+      }
+    },
+    "One direction at a time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una dirección a la vez"
+          }
+        }
+      }
+    },
+    "One player." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un jugador."
+          }
+        }
+      }
+    },
+    "Only while you press it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo mientras lo pulsas"
+          }
+        }
+      }
+    },
+    "Open a game on your Mac, choose Controllers > Pair Phone… and pair this phone once. Then its games show here and NX Pad joins them by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre un juego en tu Mac, elige Controllers > Pair Phone… y vincula este teléfono una vez. Después sus juegos aparecen aquí y NX Pad entra solo."
+          }
+        }
+      }
+    },
+    "Open a game on your Mac, on the same Wi-Fi: NX Pad joins it by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre un juego en tu Mac, en la misma Wi-Fi: NX Pad entra solo."
+          }
+        }
+      }
+    },
+    "Open games" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juegos abiertos"
+          }
+        }
+      }
+    },
+    "Open one on your Mac: NX Pad joins it by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre uno en tu Mac: NX Pad entra solo."
+          }
+        }
+      }
+    },
+    "Pair" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pareja"
+          }
+        }
+      }
+    },
+    "Pair a Mac" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vincular un Mac"
+          }
+        }
+      }
+    },
+    "Pair now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vincular"
+          }
+        }
+      }
+    },
+    "Pair this phone with the Mac first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero vincula este teléfono con el Mac"
+          }
+        }
+      }
+    },
+    "Pair with %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vincular con %@"
+          }
+        }
+      }
+    },
+    "Paired Macs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs vinculados"
+          }
+        }
+      }
+    },
+    "Paired with %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vinculado con %@"
+          }
+        }
+      }
+    },
+    "Pairing…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vinculando…"
+          }
+        }
+      }
+    },
+    "Pastel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pastel"
+          }
+        }
+      }
+    },
+    "Pick Custom to change the colors, the size, the sticks and the vibration for this game too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige Personalizado para cambiar también los colores, el tamaño, las palancas y la vibración en este juego."
+          }
+        }
+      }
+    },
+    "Player %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jugador %lld"
+          }
+        }
+      }
+    },
+    "Players" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jugadores"
+          }
+        }
+      }
+    },
+    "Point at the QR code on the Mac's screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apunta al código QR de la pantalla del Mac"
+          }
+        }
+      }
+    },
+    "Point the Camera app at its QR code, or type its six numbers." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apunta la app Cámara a su código QR, o escribe sus seis números."
+          }
+        }
+      }
+    },
+    "Port" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puerto"
+          }
+        }
+      }
+    },
+    "Press a button to play" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa un botón para jugar"
+          }
+        }
+      }
+    },
+    "Presses" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa"
+          }
+        }
+      }
+    },
+    "Presses from" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa a partir de"
+          }
+        }
+      }
+    },
+    "Presses with it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa también"
+          }
+        }
+      }
+    },
+    "Protocol" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protocolo"
+          }
+        }
+      }
+    },
+    "Put a finger anywhere on it and slide: the stick goes that way for as long as you hold, and never clicks. More sensitivity needs less of a slide." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pon un dedo en cualquier punto y deslízalo: la palanca va hacia ese lado mientras lo mantengas, y nunca se pulsa. Con más sensibilidad hace falta deslizar menos."
+          }
+        }
+      }
+    },
+    "Put every control of this mode back?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dejar todos los controles de este modo como estaban?"
+          }
+        }
+      }
+    },
+    "Put everything back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar todo como estaba"
+          }
+        }
+      }
+    },
+    "Put them back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejarlos como estaban"
+          }
+        }
+      }
+    },
+    "Reconnecting…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconectando…"
+          }
+        }
+      }
+    },
+    "Right" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derecha"
+          }
+        }
+      }
+    },
+    "Right Joy-Con" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joy-Con derecho"
+          }
+        }
+      }
+    },
+    "Right Joy-Con, upright" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joy-Con derecho, en vertical"
+          }
+        }
+      }
+    },
+    "Right stick" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palanca derecha"
+          }
+        }
+      }
+    },
+    "Rumble strength" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuerza de la vibración"
+          }
+        }
+      }
+    },
+    "SL (left)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SL (izquierdo)"
+          }
+        }
+      }
+    },
+    "SL (right)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SL (derecho)"
+          }
+        }
+      }
+    },
+    "SR (left)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SR (izquierdo)"
+          }
+        }
+      }
+    },
+    "SR (right)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SR (derecho)"
+          }
+        }
+      }
+    },
+    "Scan its QR code, or type its six numbers." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanea su código QR, o escribe sus seis números."
+          }
+        }
+      }
+    },
+    "Scan the QR code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanear el código QR"
+          }
+        }
+      }
+    },
+    "Send the phone's gyro" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar el giroscopio del teléfono"
+          }
+        }
+      }
+    },
+    "Sensitivity" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensibilidad"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes"
+          }
+        }
+      }
+    },
+    "Shake" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agitar"
+          }
+        }
+      }
+    },
+    "Shake the controller" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agitar el mando"
+          }
+        }
+      }
+    },
+    "Shift" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shift"
+          }
+        }
+      }
+    },
+    "Show" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar"
+          }
+        }
+      }
+    },
+    "Side to side" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De lado a lado"
+          }
+        }
+      }
+    },
+    "Simulator: pretend motion" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulador: movimiento de mentira"
+          }
+        }
+      }
+    },
+    "Size" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño"
+          }
+        }
+      }
+    },
+    "Smaller" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más pequeño"
+          }
+        }
+      }
+    },
+    "Smaller if your thumbs do not reach every control, larger for bigger hands. The controls stay at the lower corners, where the thumbs rest." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más pequeño si tus pulgares no llegan a todos los controles, más grande para manos grandes. Los controles siguen en las esquinas de abajo, donde descansan los pulgares."
+          }
+        }
+      }
+    },
+    "Start again from this one" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar de nuevo desde este"
+          }
+        }
+      }
+    },
+    "Status" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado"
+          }
+        }
+      }
+    },
+    "Stays tilted until a tap" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se queda inclinada hasta un toque"
+          }
+        }
+      }
+    },
+    "Stays tilted: lift your thumb and the stick keeps going that way. A tap on it lets it go." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se queda inclinada: levantas el pulgar y la palanca sigue hacia ese lado. Un toque la suelta."
+          }
+        }
+      }
+    },
+    "Steady buzz" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zumbido continuo"
+          }
+        }
+      }
+    },
+    "Steady buzz is how much of a long buzz stays, such as an engine's. Hits are taps on sudden bumps and crashes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zumbido continuo es cuánto queda de una vibración larga, como la de un motor. Golpes son los toques secos de baches y choques."
+          }
+        }
+      }
+    },
+    "Steering" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giro"
+          }
+        }
+      }
+    },
+    "Steering wheel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volante"
+          }
+        }
+      }
+    },
+    "Stick" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palanca"
+          }
+        }
+      }
+    },
+    "Sticks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palancas"
+          }
+        }
+      }
+    },
+    "Take %@ off the list" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar %@ de la lista"
+          }
+        }
+      }
+    },
+    "Take it away" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitarla"
+          }
+        }
+      }
+    },
+    "Take this button away" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar este botón"
+          }
+        }
+      }
+    },
+    "Tap a button to change it, or drag it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca un botón para cambiarlo, o arrástralo"
+          }
+        }
+      }
+    },
+    "Tap the button to lock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca el botón que quieres bloquear"
+          }
+        }
+      }
+    },
+    "Test motion and vibration" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar movimiento y vibración"
+          }
+        }
+      }
+    },
+    "That address is not valid." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa dirección no es válida."
+          }
+        }
+      }
+    },
+    "The Mac shows a new code every 10 minutes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac muestra un código nuevo cada 10 minutos."
+          }
+        }
+      }
+    },
+    "The Switch's touch screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pantalla táctil de la Switch"
+          }
+        }
+      }
+    },
+    "The download did not arrive whole." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga no llegó completa."
+          }
+        }
+      }
+    },
+    "The download page did not answer. Check that the phone is on the internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La página de descarga no respondió. Revisa que el teléfono tenga internet."
+          }
+        }
+      }
+    },
+    "The game closed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego se ha cerrado"
+          }
+        }
+      }
+    },
+    "The game has no free player" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego no tiene jugadores libres"
+          }
+        }
+      }
+    },
+    "The game reads the phone's movement as the Joy-Cons' motion sensors: aiming, tilting, shaking." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego lee el movimiento del teléfono como los sensores de los Joy-Con: apuntar, inclinar, agitar."
+          }
+        }
+      }
+    },
+    "The game refused the controller" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego ha rechazado el mando"
+          }
+        }
+      }
+    },
+    "The game takes a Joy-Con pair now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego usa ahora los dos Joy-Con"
+          }
+        }
+      }
+    },
+    "The game takes a pair now: this Joy-Con plays as both" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego pide ahora los dos Joy-Con: este hace de ambos"
+          }
+        }
+      }
+    },
+    "The game takes one Joy-Con now: the left one, held sideways" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego usa ahora un solo Joy-Con: el izquierdo, en horizontal"
+          }
+        }
+      }
+    },
+    "The game takes one Joy-Con now: the right one, held sideways" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego usa ahora un solo Joy-Con: el derecho, en horizontal"
+          }
+        }
+      }
+    },
+    "The game wants the Joy-Con upright: stand the phone up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego pide el Joy-Con en vertical: pon el teléfono de pie"
+          }
+        }
+      }
+    },
+    "The one I press" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El que yo pulse"
+          }
+        }
+      }
+    },
+    "The phone is a controller again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El teléfono vuelve a ser un mando"
+          }
+        }
+      }
+    },
+    "The plain controller, as in Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El mando sencillo, como está en Ajustes"
+          }
+        }
+      }
+    },
+    "The same" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo mismo"
+          }
+        }
+      }
+    },
+    "The update did not work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo actualizar"
+          }
+        }
+      }
+    },
+    "This Mac does not know this phone (any more). Pair it again with the code the Mac shows." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no reconoce este teléfono (o ya no). Vincúlalo otra vez con el código que muestra el Mac."
+          }
+        }
+      }
+    },
+    "This game has no place for another player now. NX Pad stays ready." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este juego no tiene sitio para otro jugador ahora. NX Pad queda a la espera."
+          }
+        }
+      }
+    },
+    "This game's app was built before the touch screen area, and takes no touches from it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app de este juego se hizo antes de la zona táctil y no recibe sus toques"
+          }
+        }
+      }
+    },
+    "This phone cannot look for games now (error %lld)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono no puede buscar juegos ahora (error %lld)."
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "This phone cannot vibrate for games." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono no puede vibrar para los juegos."
+          }
+        }
+      }
+    },
+    "This phone did not open its installer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono no abrió su instalador."
+          }
+        }
+      }
+    },
+    "This phone has no gyroscope. Tilting and shaking work, and aiming to the sides goes by the compass: a little late, and not near a magnet or a speaker." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono no tiene giroscopio. Inclinar y agitar funcionan, y apuntar hacia los lados va con la brújula: llega un poco tarde, y falla cerca de un imán o un altavoz."
+          }
+        }
+      }
+    },
+    "This phone has no gyroscope. Tilting and shaking work, but aiming to the sides does not." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono no tiene giroscopio. Inclinar y agitar funcionan, pero apuntar hacia los lados no."
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "This phone has no motion sensors." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono no tiene sensores de movimiento."
+          }
+        }
+      }
+    },
+    "This phone stops joining its games until it is paired again with a new code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono deja de entrar en sus juegos hasta que lo vincules otra vez con un código nuevo."
+          }
+        }
+      }
+    },
+    "Tilt left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclinar a la izquierda"
+          }
+        }
+      }
+    },
+    "Tilt right" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclinar a la derecha"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Try each movement" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba cada movimiento"
+          }
+        }
+      }
+    },
+    "Try it without the game" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probarlo sin el juego"
+          }
+        }
+      }
+    },
+    "Try the layout offline" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar el mando sin conexión"
+          }
+        }
+      }
+    },
+    "Turbo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turbo"
+          }
+        }
+      }
+    },
+    "Turbo, locks with a tap" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turbo, se bloquea con un toque"
+          }
+        }
+      }
+    },
+    "Twist" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Girar"
+          }
+        }
+      }
+    },
+    "Type the six numbers it shows." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe los seis números que muestra."
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "Up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arriba"
+          }
+        }
+      }
+    },
+    "Up and down" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arriba y abajo"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar"
+          }
+        }
+      }
+    },
+    "Update to NX Pad %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar a NX Pad %@"
+          }
+        }
+      }
+    },
+    "Upright, with the phone standing up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En vertical, con el teléfono de pie"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión"
+          }
+        }
+      }
+    },
+    "Vibrate on press" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vibrar al pulsar"
+          }
+        }
+      }
+    },
+    "Vibration" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vibración"
+          }
+        }
+      }
+    },
+    "Waiting for the game…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando al juego…"
+          }
+        }
+      }
+    },
+    "What it does" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué hace"
+          }
+        }
+      }
+    },
+    "What you change is kept in your own controller, for this game only. The other two stay as they are." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que cambies se guarda en tu mando personalizado, solo para este juego. Los otros dos quedan como están."
+          }
+        }
+      }
+    },
+    "When" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuándo"
+          }
+        }
+      }
+    },
+    "Which controller do you want?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué mando quieres?"
+          }
+        }
+      }
+    },
+    "Which one?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuál?"
+          }
+        }
+      }
+    },
+    "While %@ is held" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con %@ pulsado"
+          }
+        }
+      }
+    },
+    "While Shift is held" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Shift pulsado"
+          }
+        }
+      }
+    },
+    "Wii" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wii"
+          }
+        }
+      }
+    },
+    "Wing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ala"
+          }
+        }
+      }
+    },
+    "Wings button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botón de alas"
+          }
+        }
+      }
+    },
+    "Wings: turn the phone to steer, lean it to climb or dive, lift and drop it to flap" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alas: gira el teléfono para girar, inclínalo para subir o bajar, súbelo y bájalo para aletear"
+          }
+        }
+      }
+    },
+    "Wrong code. After too many tries the Mac shows a new one: type that one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código incorrecto. Tras demasiados intentos el Mac muestra uno nuevo: escribe ese."
+          }
+        }
+      }
+    },
+    "Wrong code. Check the numbers on the Mac." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código incorrecto. Revisa los números del Mac."
+          }
+        }
+      }
+    },
+    "You already have your own controller for this game." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya tienes un mando personalizado para este juego."
+          }
+        }
+      }
+    },
+    "You can change it whenever you want with the gear on the controller." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes cambiarlo cuando quieras con el engranaje del mando."
+          }
+        }
+      }
+    },
+    "You have %@. The update is %@ MB and keeps your settings and your paired Macs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes la %@. La actualización pesa %@ MB y conserva tus ajustes y tus Macs vinculados."
+          }
+        }
+      }
+    },
+    "Your own controller" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu mando personalizado"
+          }
+        }
+      }
+    },
+    "Yours for this game" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El tuyo para este juego"
+          }
+        }
+      }
+    },
+    "locks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se bloquea"
+          }
+        }
+      }
+    },
+    "no gyroscope: turns come from the compass" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin giroscopio: los giros salen de la brújula"
+          }
+        }
+      }
+    },
+    "one-player game" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "juego de un jugador"
+          }
+        }
+      }
+    },
+    "presses %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pulsa %@"
+          }
+        }
+      }
+    },
+    "this phone has no gyroscope: tilt and shake only" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este teléfono no tiene giroscopio: solo inclinar y agitar"
+          }
+        }
+      },
+      "extractionState" : "manual"
+    },
+    "turbo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "turbo"
+          }
+        }
+      }
+    },
+    "up to %lld players" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hasta %lld jugadores"
+          }
+        }
+      }
+    },
+    "⇄ beside the menu button switches too. Each game keeps your player and how you hold the phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⇄, junto al botón del menú, también cambia. Cada juego guarda tu jugador y cómo sostienes el teléfono."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

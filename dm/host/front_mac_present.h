@@ -68,6 +68,20 @@ static inline int front_mac_keep_vrr(int mode, int vrr, int want, int pick_hz, i
     return mode == FRONT_MAC_MATCH_AUTO && vrr && want > 0 && want <= 60 && pick_hz < 120 && link;
 }
 
+// A fixed-rate screen slower than the game, with no mode of its size at a multiple of the game's rate: a TV that a USB-C to HDMI adapter runs at 4K 30 Hz, or one at 50 Hz.
+// Every second picture is lost there (or a game that counts refreshes runs slow), so fullscreen takes a smaller mode of the same shape that is fast enough: 1080p 60 Hz.
+static inline int front_mac_screen_slow(double hz, int want) { return hz > 0 && want > 0 && hz < want * 0.95; }   // 59.94 Hz is not slow for 60 fps
+
+// Whether the mode pw x ph pixels at hz is a better stand-in for the current cur_pw x cur_ph one than the best so far (best_pw 0 = none yet). The caller has checked that hz is a
+// multiple of the game's rate. Same shape within 1 %, no more pixels than now, 720 lines at least; then the most pixels, then the highest rate
+static inline int front_mac_slow_better(int cur_pw, int cur_ph, int pw, int ph, double hz, int best_pw, int best_ph, double best_hz) {
+    if (cur_pw <= 0 || cur_ph <= 0 || pw <= 0 || ph < 720 || pw > cur_pw || ph > cur_ph) return 0;
+    double shape = ((double)pw / ph) / ((double)cur_pw / cur_ph);
+    if (shape < 0.99 || shape > 1.01) return 0;
+    long long area = (long long)pw * ph, best = (long long)best_pw * best_ph;
+    return best_pw <= 0 || area > best || (area == best && hz > best_hz);
+}
+
 // Floating top-window modes (DM_WINDOW_TOP, front_mac.m):
 // - Any nonzero number (1): keeps the Mac game window above other apps' windows (NSFloatingWindowLevel) on its own Space,
 //   keeping FullScreenPrimary so startup DM_FULLSCREEN, the green button, and ⌃⌘F still work (toggled live via Window › Keep on Top).

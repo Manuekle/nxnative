@@ -38,6 +38,7 @@ enum { ATTR_CONNECTED = 1u << 0, ATTR_WIRED = 1u << 1, ATTR_LEFT_CONN = 1u << 2,
 enum { STICK_THRESH = 0x4000 };
 enum { JOY_HOLD_HORIZONTAL = 1 };   // nn::hid::NpadJoyHoldType, whose default is Vertical (0)
 static _Atomic uint32_t g_hold_type;
+static _Atomic int g_hold_said;   // the game has set it: a game that never does may still be played with a Joy-Con held sideways
 
 // nn::hid::NpadFullKeyState / Handheld / JoyDual / JoyLeft / JoyRight share one layout (0x28)
 typedef struct { int64_t sampling; uint64_t buttons; int32_t lx, ly, rx, ry; uint32_t attributes, _pad; } NpadState;
@@ -389,6 +390,7 @@ static _Atomic uint32_t g_players = 1, g_ids_supported = 0x3ff;
 // The players the controller applet left out (ctrl_support): those past the game's playerCountMax when it last opened, and whether that maximum was one. On a Switch the
 // applet leaves no more controllers connected than the game takes; here such a player is not reported, as one on an npad the game does not support
 static _Atomic uint32_t g_benched, g_bench_one;
+static _Atomic uint32_t g_ctrl_max;   // the playerCountMax the controller applet last opened with, 0 since the game named its npads (dm_game_players_get)
 static uint32_t id_bit(uint32_t id) { return id < DM_PLAYERS ? 1u << id : id == NPAD_HANDHELD ? 1u << 8 : id == 0x10 ? 1u << 9 : 0; }
 static int reported(int p) {
     if (p == 0) return atomic_load(&g_seats) == SEATS_HOME || (atomic_load(&g_ids_supported) & id_bit(player_seat(0))) != 0;
@@ -960,6 +962,7 @@ HLE_FORCE("_ZN2nn3hid22SetSupportedNpadIdTypeEPKjm", "supported controller ids; 
     uint32_t m = 0; for (uint64_t i = 0; ids && i < n; i++) m |= id_bit(ids[i]);
     if (atomic_exchange(&g_ids_supported, m) == m) return;
     atomic_store(&g_benched, 0);   // the game names its npads anew: whoever the controller applet left out counts again
+    atomic_store(&g_ctrl_max, 0);
     for (int p = 0; p < DM_PLAYERS; p++) dm_haptics_clear(p);
     LOG("hid supported controller ids %#x (bit n: No n+1, bit 8 Handheld, bit 9 Other)", m);
     if (!no1_supported()) rails_set(0);
@@ -1000,6 +1003,7 @@ HLE_FORCE("_ZN2nn3hid13GetNpadStatesEPNS0_16NpadJoyLeftStateEiRKj", "left Joy-Co
 HLE_FORCE("_ZN2nn3hid13GetNpadStatesEPNS0_17NpadJoyRightStateEiRKj", "right Joy-Con states (not connected on the host)", int, h_hid_StatesJoyRight, NpadState *s, int n, const uint32_t *id) { return states(s, n, *id, STYLE_JOYRIGHT); }
 HLE_FORCE("_ZN2nn3hid14DisconnectNpadERKj", "disconnect a controller; ignored by the host", void, h_hid_Disconnect, const uint32_t *id) { (void)id; }
 HLE_FORCE("_ZN2nn3hid18SetNpadJoyHoldTypeENS0_15NpadJoyHoldTypeE", "Joy-Con hold orientation used by the single Joy-Con fallback", void, h_hid_HoldType, int t) {
+    atomic_store(&g_hold_said, 1);
     if (atomic_exchange(&g_hold_type, (uint32_t)t) != (uint32_t)t) LOG("hid Joy-Con hold type %d", t);
 }
 // The game's choice of Joy-Con assignment mode (NpadJoyDeviceType: Left 0, Right 1; NpadJoyAssignmentMode: Dual 0, Single 1).
@@ -1125,8 +1129,22 @@ int dm_players_reported(void) {   // a pair of Joy-Cons split into two npads is 
     int n = 0; for (int p = 0; p < DM_PLAYERS; p++) n += reported(p) + (reported(p) && joy_active(p) && joy_split(p) && split_target(p) >= 0);
     return n;
 }
+// The front end's view of the above (dm_input.h): plain reads, so a phone's player learns that the game is full or wants other Joy-Cons
+void dm_game_players_get(dm_game_players *o) {
+    uint32_t ids = atomic_load(&g_ids_supported), st = atomic_load(&g_styles_supported);
+    o->slots = ids == 0x3ff ? 0 : (uint8_t)__builtin_popcount(ids & ((1u << DM_PLAYERS) - 1));
+    o->wanted = (uint8_t)atomic_load(&g_ctrl_max);
+    o->playing = (uint8_t)dm_players_reported();
+    o->styles = st == 0xffffffffu ? 0 : st;
+    o->hold = !atomic_load(&g_hold_said) ? 0 : atomic_load(&g_hold_type) == JOY_HOLD_HORIZONTAL ? 2 : 1;
+}
+int dm_player_use(int p) {
+    if (p < 0 || p >= DM_PLAYERS) return 0;
+    return reported(p) ? 1 : merged_players() >> p & 1 ? 2 : 0;
+}
 static Result ctrl_support(int32_t *info, const int8_t *arg) {
     int count = dm_players_reported(), canceled = 0;
+    if (arg) atomic_store(&g_ctrl_max, arg[1] > 0 ? (uint32_t)arg[1] : 0);
     int rails_was = (int)atomic_load(&g_rails_off), rails_split = 0;
     int rails_want = arg && dm_opmode() == 0 ? rails_want_off(arg) : rails_was;
     uint32_t bench_was = atomic_load(&g_benched);

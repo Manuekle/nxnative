@@ -56,6 +56,12 @@ uint64_t dm_cheats_keys(void);
 void dm_pad_set(uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry);
 void dm_pad_set_player(int player, uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry);   // player 0..DM_PLAYERS-1 (player 1..8)
 void dm_pad_players(uint32_t mask);   // bit p: player p + 1 has a controller; player 1 always counts as connected (the keyboard, the touch gamepad, DM_KEYS)
+// What the game takes, for a front end that tells the player (the NX Pad phones, pad_net_apple.m): the npads No1..No8 it supports (0 before it says), the most players its controller
+// applet last asked for (0: it has not opened since the game named its npads), the players it sees now, the controller styles it supports (0 before it says) and how it wants a Joy-Con on its own held
+// (SetNpadJoyHoldType: 1 upright, 2 sideways; 0 before it says). Any thread
+typedef struct { uint8_t slots, wanted, playing; uint32_t styles; uint8_t hold; } dm_game_players;
+void dm_game_players_get(dm_game_players *out);
+int dm_player_use(int player);   // 1: the game sees this player; 2: its controller feeds player 1 (a one-player game); 0: not used (more players than the game takes)
 int dm_players_reported(void);   // the players the game sees: player 1 and each player whose npad it supports, a split pair of Joy-Cons as two (hle_hid.c), as the controller applet counts them (ctrl_prompt.h). Any thread
 // Live controller motion (hle_hid.c, motion_fusion.h): player 0..DM_PLAYERS-1's gyro and accelerometer as GameController reports them, acceleration in G (gravity direction,
 // (0, 0, -1) face up) and rotation rate in rad/s, in Apple's controller frame. While samples keep coming the player's six-axis sensor follows the controller; dm_motion_clear stops it
