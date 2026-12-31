@@ -20,6 +20,8 @@ final class GameSession: Identifiable {
     let gameKey: String
     /// How the phone is held for it now.
     var mode: PadMode
+    /// What the game gets from the phone held so: `mode`, or a pair one Joy-Con stands for (PadMode.played).
+    @ObservationIgnored var plays: PadMode
     /// What the game takes and who plays; nil until it says (an older host never does).
     var info: GameInfo?
     /// The game's host takes the touch screen area's fingers; nil until it welcomes the phone.
@@ -44,6 +46,7 @@ final class GameSession: Identifiable {
         self.macID = macID
         self.gameKey = gameKey
         self.mode = mode
+        self.plays = mode
     }
 }
 
@@ -396,7 +399,12 @@ final class AppModel {
         motion.setWings(left: out.shown.contains(.wing(.left)), right: out.shown.contains(.wing(.right)))
         beat(while: screen == .controller && !suspended && (out.beats || (gyro != nil && !covered)))
         guard !offline, let active else { return }
-        active.link.push(PadSnapshot(buttons: out.buttons.union(pressed), leftStick: sent.leftStick, rightStick: sent.rightStick, mode: mode))
+        let buttons = out.buttons.union(pressed)
+        if active.plays == .pair, let side = mode.side {
+            active.link.push(PadSnapshot(asPair: buttons, stick: sent[side], mode: mode))
+        } else {
+            active.link.push(PadSnapshot(buttons: buttons, leftStick: sent.leftStick, rightStick: sent.rightStick, mode: mode))
+        }
         active.link.push(touches: new.touches)
     }
 
@@ -470,29 +478,46 @@ final class AppModel {
     }
 
     /// The player chose how to hold the phone: kept for this game, whatever the others have.
-    func setMode(_ newMode: PadMode) {
+    func setMode(_ picked: PadMode) {
+        let styles = offline ? 0 : active?.info?.styles ?? 0
+        let both = picked.standsForPair(styles)
+        let newMode = both && active?.mode == .pair ? picked.held(upright: true) : picked   // as a pair's are; sideways is a switch away
         let asksUpright = !offline && active?.info?.hold == .upright   // upright is the game's wish for now, not the player's
         profiles.setMode(asksUpright ? newMode.held(upright: false) : newMode, scope)
         guard let active, !offline else { return hold(newMode) }
-        let asked = PadMode.following(newMode, styles: active.info?.styles ?? 0, hold: active.info?.hold ?? .unknown)
+        let asked = PadMode.following(newMode, styles: styles, hold: active.info?.hold ?? .unknown, oneHand: settings.oneHand)
         active.forced = asked == newMode ? nil : newMode
         setMode(newMode, of: active)
+        if both { showNotice(String(localized: "The game takes a pair now: this Joy-Con plays as both")) }
     }
 
     private func setMode(_ newMode: PadMode, of s: GameSession) {
         guard newMode != s.mode else { return }
         s.mode = newMode
-        if s.id == activeID { hold(newMode) }
-        s.link.setSides(newMode.sides)
+        s.plays = newMode.played(s.info?.styles ?? 0)
+        if s.id == activeID { hold(newMode, plays: s.plays) }
+        s.link.setSides(s.plays.sides)
     }
 
-    /// The controller on the screen, its sensors and its buzz as `newMode`.
-    private func hold(_ newMode: PadMode) {
+    /// The game takes other controllers, and gets another one from the phone held as it is: at once, as it may be asking for it.
+    private func present(_ s: GameSession) {
+        let new = s.mode.played(s.info?.styles ?? 0)
+        guard new != s.plays else { return }
+        s.plays = new
+        if s.id == activeID, !offline {
+            motion.setMode(new)
+            rumble.setMode(new)
+        }
+        s.link.setSides(new.sides)
+    }
+
+    /// The controller on the screen as `newMode`, its sensors and its buzz as what the game gets from it.
+    private func hold(_ newMode: PadMode, plays: PadMode? = nil) {
         mode = newMode
         wantsFlying = nil
         clearInput()
-        motion.setMode(newMode)
-        rumble.setMode(newMode)
+        motion.setMode(plays ?? newMode)
+        rumble.setMode(plays ?? newMode)
         applySettings()
     }
 
@@ -653,7 +678,7 @@ final class AppModel {
         if motion.isAvailable { features.insert(.motion) }
         if rumble.supported { features.insert(.rumble) }
         let key = s.macID.flatMap { store.key(for: $0) }
-        s.link.connect(to: s.endpoint, hostID: s.macID, key: key, sides: s.mode.sides, name: UIDevice.current.name, features: features, motion: nil)
+        s.link.connect(to: s.endpoint, hostID: s.macID, key: key, sides: s.plays.sides, name: UIDevice.current.name, features: features, motion: nil)
     }
 
     /// The game the touches and the motion go to; the one shown before gets a released controller and keeps its player.
@@ -671,7 +696,7 @@ final class AppModel {
         offlineGame = .general
         s.shown.withLock { $0 = true }
         s.link.setMotion(motion)
-        hold(s.mode)
+        hold(s.mode, plays: s.plays)
         choosing = id.hasPrefix("address:") || !profiles.isNew(s.gameKey) ? nil : scope
     }
 
@@ -780,6 +805,7 @@ final class AppModel {
                 wantsFlying = nil
                 updateFlying()
             }
+            present(s)
             followGame(s)
         case .needKey(let mac):
             if let key = store.key(for: mac) {
@@ -818,7 +844,7 @@ final class AppModel {
     private func wantedMode(_ s: GameSession) -> PadMode? {
         let settings = profiles.settings(s.gameKey)
         guard settings.follow, s.forced == nil, let info = s.info else { return nil }
-        return PadMode.following(settings.mode, styles: info.styles, hold: info.hold)
+        return PadMode.following(settings.mode, styles: info.styles, hold: info.hold, oneHand: settings.oneHand)
     }
 
     private func notPaired(_ s: GameSession, mac: UInt64?) {

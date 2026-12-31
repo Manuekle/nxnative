@@ -76,7 +76,7 @@
       "id": "0100D2F00D5C0000",
       "title": "Nintendo Switch Sports",
       "players": 4,
-      "mode": "pair",
+      "mode": "rightUp", "oneHand": true,
       "tip": "Swing the phone as the racket, club, sword or ball, standing up in one hand, the screen to you: hold it firmly. Point it at the TV and press Center when the aim is off. Hold the big button to bowl, to hit in golf, to guard and for a drop shot. Soccer and Twin Swords take a pair: one phone moves both hands alike. To calibrate, lay the phone flat, face up.",
       "rumble": { "steady": 1.0, "hits": 1.0 },
       "labels": {

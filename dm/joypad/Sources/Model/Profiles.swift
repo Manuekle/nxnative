@@ -177,6 +177,8 @@ struct BuiltInProfile: Codable, Identifiable, Sendable {
     var lock: [String: String]?
     /// Part of the game is flown with a Joy-Con in each hand, the arms out as wings: a pair gets the key for it (Wings).
     var wings: Bool?
+    /// What the game plays with a pair is played with one hand too: a Joy-Con on its own stays when the game takes only pairs.
+    var oneHand: Bool?
 
     private struct File: Codable {
         var format: Int
@@ -342,6 +344,8 @@ struct PadSettings: Equatable, Sendable {
     var tuning = RumbleTuning()
     /// By mode.
     var custom: [PadMode: PadCustom] = [:]
+    /// A Joy-Con on its own stays when the game takes only pairs (BuiltInProfile.oneHand).
+    var oneHand = false
 
     func custom(_ mode: PadMode) -> PadCustom { custom[mode] ?? PadCustom() }
 
@@ -352,6 +356,7 @@ struct PadSettings: Equatable, Sendable {
         var s = general
         s.mode = chosen?.mode ?? builtIn?.mode ?? general.mode
         s.follow = chosen?.follow ?? general.follow
+        s.oneHand = known?.oneHand == true   // the game's, whichever controller it is played with
         s.theme = player?.theme ?? general.theme
         s.scale = player?.scale ?? general.scale
         s.deadzone = player?.deadzone ?? general.deadzone
@@ -422,9 +427,18 @@ extension PadMode {
     /// A game that takes a pair and nothing smaller or bigger now: one with `wings` is flying.
     static func pairOnly(_ styles: UInt32) -> Bool { styles & 0b00100 != 0 && styles & 0b11001 == 0 }
 
+    /// One Joy-Con in a game that takes a pair and none on its own: the phone is both halves then (PadSnapshot's `asPair`).
+    /// Half a pair is no controller to such a game, which asks for the other half without end.
+    func standsForPair(_ styles: UInt32) -> Bool { side != nil && styles != 0 && !fits(styles) && PadMode.pair.fits(styles) }
+
+    /// What a game that takes `styles` gets from the phone held as this.
+    func played(_ styles: UInt32) -> PadMode { standsForPair(styles) ? .pair : self }
+
     /// How to hold the phone for a game that takes `styles` now (0: not known) and wants a Joy-Con on its own held as `hold`
-    /// says: as preferred while that fits.
-    static func following(_ preferred: PadMode, styles: UInt32, hold: GameInfo.Hold) -> PadMode {
+    /// says: as preferred while that fits. `oneHand`: the game's pair is played with one hand too (BuiltInProfile.oneHand), so
+    /// the preferred Joy-Con stays and stands for it, upright as a pair's are.
+    static func following(_ preferred: PadMode, styles: UInt32, hold: GameInfo.Hold, oneHand: Bool = false) -> PadMode {
+        if oneHand, preferred.standsForPair(styles) { return preferred.held(upright: true) }
         let fits = styles == 0 || preferred.fits(styles) ? preferred : [PadMode.pair, .right, .left].first { $0.fits(styles) } ?? preferred
         return hold == .unknown ? fits : fits.held(upright: hold == .upright)
     }

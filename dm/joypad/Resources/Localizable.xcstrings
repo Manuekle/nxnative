@@ -2366,6 +2366,16 @@
         }
       }
     },
+    "The game takes a pair now: this Joy-Con plays as both" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego pide ahora los dos Joy-Con: este hace de ambos"
+          }
+        }
+      }
+    },
     "The game takes one Joy-Con now: the left one, held sideways" : {
       "localizations" : {
         "es" : {

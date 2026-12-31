@@ -73,8 +73,12 @@ import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /** Every screen as the phone draws it, driven as a player would; the pictures go to app/build/screens. */
 @RunWith(RobolectricTestRunner::class)
@@ -343,6 +347,97 @@ class ScreensTest {
         assertFalse(model.flying)
         assertTrue(surface().tracker.layout.controls.any { it.id == "cluster.dpad" })
         compose.runOnUiThread { model.leave() }
+    }
+
+    /**
+     * Switch Sports takes a pair or one upright Joy-Con, and asks for the other half without end when it gets half a pair: whatever the
+     * player holds the phone as, it gets a whole pair while it takes only pairs, and the one Joy-Con once it takes that.
+     */
+    @Test @Config(qualifiers = "w390dp-h844dp-port-xhdpi") fun oneJoyConPlaysAPairsGame() {
+        val socket = DatagramSocket(0, InetAddress.getByName("127.0.0.1"))
+        /** What the game says it takes: styles and hold. */
+        val takes = AtomicReference(0x6 to 2)
+        /** The last input: sides, left buttons, left stick up, right buttons, right stick up. */
+        val got = AtomicReference<List<Int>>()
+        val halves = AtomicInteger()
+        val game = Thread {
+            val p = DatagramPacket(ByteArray(2048), 2048)
+            var told: Pair<Int, Int>? = null
+            fun send(data: ByteArray) = socket.send(DatagramPacket(data, data.size, p.socketAddress))
+            while (true) {
+                p.length = p.data.size
+                try { socket.receive(p) } catch (_: IOException) { return@Thread }
+                val body = ByteBuffer.wrap(p.data).order(ByteOrder.LITTLE_ENDIAN)
+                when (p.data[5].toInt() and 0xff) {
+                    Wire.HELLO -> {
+                        send(WireWriter(Wire.WELCOME, 1).run { u8(1); u8(p.data[20].toInt()); u8(0); u8(0); string("Sports", 32); data() })
+                        told = null
+                    }
+                    Wire.PING -> send(WireWriter(Wire.PONG, 2).run { bytes(p.data.copyOfRange(12, 20)); data() })
+                    Wire.INPUT -> {
+                        val sides = p.data[20].toInt()
+                        if (told?.first == 0x6 && sides != 3) halves.incrementAndGet()
+                        got.set(listOf(sides, body.getInt(24), body.getShort(30).toInt(), body.getInt(32), body.getShort(38).toInt()))
+                    }
+                }
+                val now = takes.get()
+                if (now != told) {
+                    told = now
+                    send(WireWriter(Wire.GAME, 3).run { u8(4); u8(0); u8(1); u8(1); u8(1); u8(now.second); u16(0); u32(now.first); data() })
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        fun until(what: String, f: () -> Boolean) {
+            val end = System.currentTimeMillis() + 8000
+            while (!f()) {
+                assertTrue("waited for $what: ${got.get()}, ${model.mode}", System.currentTimeMillis() < end)
+                shadowOf(Looper.getMainLooper()).idleFor(50, TimeUnit.MILLISECONDS)
+                Thread.sleep(10)
+            }
+        }
+        fun key(id: String): Pt {
+            compose.waitForIdle()
+            return surface().tracker.layout.controls.first { it.id == id }.center
+        }
+        fun sides() = got.get()?.get(0)
+        show()
+        compose.runOnUiThread {
+            model.store.add(8, "Studio Mac", ByteArray(32) { 1 })
+            model.browser.update(listOf(host("s", "Nintendo Switch Sports", "0100D2F00D5C0000", 8, socket.localPort)).associateBy { it.id })
+        }
+        until("the pair") { sides() == 3 && model.active?.info?.styles == 0x6L }
+        compose.runOnUiThread { model.pick(ProfileUse.GAME, model.scope as ProfileScope.Game) }
+        halves.set(0)
+        // The big key under the thumb is both halves' trigger, and the screen stays the upright Joy-Con
+        assertEquals(PadMode.RIGHT_UP, model.mode)
+        touch(MotionEvent.ACTION_DOWN, key("key.zr"))
+        until("the trigger") { got.get()[1] == 1 shl PadButton.ZL.bit!! && got.get()[3] == 1 shl PadButton.ZR.bit!! }
+        touch(MotionEvent.ACTION_UP, key("key.zr"))
+        until("its release") { got.get()[1] == 0 && got.get()[3] == 0 }
+
+        // Every other way to hold it, one after the other
+        for (mode in listOf(PadMode.LEFT_UP, PadMode.LEFT, PadMode.RIGHT, PadMode.PAIR, PadMode.RIGHT_UP)) {
+            compose.runOnUiThread { model.choose(mode) }
+            until("$mode") { model.mode == mode }
+            repeat(12) { shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS); Thread.sleep(15) }
+            assertEquals("$mode", mode, model.mode)
+            assertEquals("$mode", 3, sides())
+        }
+        assertEquals("half a pair for a game that takes whole ones", 0, halves.get())
+
+        // One Joy-Con each, then soccer's pair, then one each again
+        takes.set(0x1a to 1)
+        until("one Joy-Con") { sides() == 2 }
+        assertEquals(PadMode.RIGHT_UP, model.mode)
+        takes.set(0x6 to 2)
+        until("the pair again") { sides() == 3 }
+        takes.set(0x1a to 1)
+        until("one Joy-Con again") { sides() == 2 }
+        assertEquals(PadMode.RIGHT_UP, model.mode)
+        compose.runOnUiThread { model.browser.update(emptyMap()) }
+        socket.close()
+        game.join()
+        until("the end") { model.sessions.isEmpty() }
     }
 
     @Test @Config(qualifiers = "w390dp-h844dp-port-xhdpi") fun switchSportsUpright() {

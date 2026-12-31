@@ -50,6 +50,15 @@ enum class PadMode(val id: String, private val english: String) {
         Side.RIGHT -> styles and 0b10000L != 0L
     }
 
+    /**
+     * One Joy-Con in a game that takes a pair and none on its own: the phone is both halves then (PadSnapshot.asPair). Half a pair is no
+     * controller to such a game, which asks for the other half without end.
+     */
+    fun standsForPair(styles: Long) = side != null && styles != 0L && !fits(styles) && PAIR.fits(styles)
+
+    /** What a game that takes [styles] gets from the phone held as this. */
+    fun played(styles: Long) = if (standsForPair(styles)) PAIR else this
+
     companion object {
         /** The ones to choose from; a single Joy-Con is upright or not by a switch of its own. */
         val choices = listOf(PAIR, LEFT, RIGHT)
@@ -61,9 +70,11 @@ enum class PadMode(val id: String, private val english: String) {
 
         /**
          * How to hold the phone for a game that takes [styles] now (0: not known) and wants a Joy-Con on its own held as [hold] says:
-         * as preferred while that fits.
+         * as preferred while that fits. [oneHand]: the game's pair is played with one hand too ([BuiltInProfile.oneHand]), so the preferred
+         * Joy-Con stays and stands for it, upright as a pair's are.
          */
-        fun following(preferred: PadMode, styles: Long, hold: GameInfo.Hold): PadMode {
+        fun following(preferred: PadMode, styles: Long, hold: GameInfo.Hold, oneHand: Boolean = false): PadMode {
+            if (oneHand && preferred.standsForPair(styles)) return preferred.held(upright = true)
             val fits = if (styles == 0L || preferred.fits(styles)) preferred else listOf(PAIR, RIGHT, LEFT).firstOrNull { it.fits(styles) } ?: preferred
             return if (hold == GameInfo.Hold.UNKNOWN) fits else fits.held(upright = hold == GameInfo.Hold.UPRIGHT)
         }

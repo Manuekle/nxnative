@@ -117,7 +117,7 @@ out["player"] = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(pla
 // Profiles
 out["resolved"] = builtIn.map { g -> Json in
     let s = PadSettings.resolve(general: PadSettings(), builtIn: g, player: nil)
-    return ["id": g.id, "wings": PadMode.allCases.filter { s.custom($0).wings }.map(\.rawValue), "mode": s.mode.rawValue, "steady": s.tuning.steady, "hits": s.tuning.hits, "players": g.players ?? 0]
+    return ["id": g.id, "wings": PadMode.allCases.filter { s.custom($0).wings }.map(\.rawValue), "mode": s.mode.rawValue, "steady": s.tuning.steady, "hits": s.tuning.hits, "players": g.players ?? 0, "oneHand": s.oneHand]
 }
 // Their tips and labels in the phone's language
 out["spanish"] = BuiltInProfile.load(try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])), language: "es").map { g -> Json in
@@ -156,7 +156,8 @@ out["upToDate"] = ["extras": old.upToDate.extras.mapValues { $0.map(\.id) }, "la
 out["following"] = [UInt32(0), 0x1f, 0x7, 0x3, 0x6, 0x1a, 0x3f, 0x8, 0x10, 0x20, 0x2].flatMap { styles in
     PadMode.allCases.flatMap { mode in
         [GameInfo.Hold.unknown, .upright, .sideways].map { hold -> Json in
-            ["styles": Int(styles), "hold": Int(hold.rawValue), "preferred": mode.rawValue, "mode": PadMode.following(mode, styles: styles, hold: hold).rawValue]
+            ["styles": Int(styles), "hold": Int(hold.rawValue), "preferred": mode.rawValue, "mode": PadMode.following(mode, styles: styles, hold: hold).rawValue,
+             "oneHand": PadMode.following(mode, styles: styles, hold: hold, oneHand: true).rawValue, "played": mode.played(styles).rawValue]
         }
     }
 }
@@ -314,6 +315,15 @@ out["sticks"] = PadMode.allCases.map { mode -> Json in
     let s = PadSnapshot(buttons: [.a, .leftSL, .home, .zl], leftStick: CGVector(dx: 0.5, dy: 0.25), rightStick: CGVector(dx: -0.75, dy: 1), mode: mode)
     return ["mode": mode.rawValue, "left": [Int(s.leftStick.x), Int(s.leftStick.y)], "right": [Int(s.rightStick.x), Int(s.rightStick.y)],
             "leftButtons": Int(s.leftButtons), "rightButtons": Int(s.rightButtons), "extras": Int(s.extras)]
+}
+
+// One Joy-Con that stands for a pair: each of its keys, and its stick
+out["asPair"] = PadMode.allCases.filter { $0.side != nil }.flatMap { mode in
+    PadButton.allCases.filter(mode.has).map { button -> Json in
+        let s = PadSnapshot(asPair: [button], stick: CGVector(dx: 0.5, dy: -0.25), mode: mode)
+        return ["mode": mode.rawValue, "button": button.rawValue, "left": [Int(s.leftStick.x), Int(s.leftStick.y)], "right": [Int(s.rightStick.x), Int(s.rightStick.y)],
+                "leftButtons": Int(s.leftButtons), "rightButtons": Int(s.rightButtons), "extras": Int(s.extras)]
+    }
 }
 
 let data = try! JSONSerialization.data(withJSONObject: out, options: [.sortedKeys])

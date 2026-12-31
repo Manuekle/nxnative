@@ -192,6 +192,8 @@ data class BuiltInProfile(
     val lock: Map<String, String> = emptyMap(),
     /** Part of the game is flown with a Joy-Con in each hand, the arms out as wings: a pair gets the key for it (Wings). */
     val wings: Boolean = false,
+    /** What the game plays with a pair is played with one hand too: a Joy-Con on its own stays when the game takes only pairs. */
+    val oneHand: Boolean = false,
 ) {
     companion object {
         /** The app's own, from its assets (set once, at launch). */
@@ -212,7 +214,7 @@ data class BuiltInProfile(
                     extras = g.optJSONObject("extras").mapArrays { a -> a.objects().map(ExtraKey::of).map { it.copy(label = it.label?.let(::said)) } },
                     layout = g.optJSONObject("layout").mapObjects { m -> m.mapObjects(ControlTweak::of) },
                     lock = g.optJSONObject("lock").strings(),
-                    wings = g.optBoolean("wings"),
+                    wings = g.optBoolean("wings"), oneHand = g.optBoolean("oneHand"),
                 )
             }
         }
@@ -307,6 +309,8 @@ data class PadSettings(
     val theme: String = "wii", val scale: Double = 1.0, val deadzone: Double = 0.12, val floatingSticks: Boolean = false,
     val pressHaptics: Boolean = true, val motion: Boolean = true, val rumble: Boolean = true, val rumbleStrength: Double = 1.0,
     val tuning: RumbleTuning = RumbleTuning(), val custom: Map<PadMode, PadCustom> = emptyMap(),
+    /** A Joy-Con on its own stays when the game takes only pairs (BuiltInProfile.oneHand). */
+    val oneHand: Boolean = false,
 ) {
     fun custom(mode: PadMode) = custom[mode] ?: PadCustom()
 
@@ -315,6 +319,7 @@ data class PadSettings(
             val use = ProfileUse.of(chosen, known)
             val plain = use == ProfileUse.STANDARD || use == ProfileUse.CUSTOM && chosen?.plain == true
             return merge(general, chosen, known.takeUnless { plain }, chosen.takeIf { use == ProfileUse.CUSTOM }, known?.wings == true)
+                .copy(oneHand = known?.oneHand == true)   // the game's too, whichever controller it is played with
         }
 
         private fun merge(general: PadSettings, chosen: GameProfile?, builtIn: BuiltInProfile?, player: GameProfile?, wings: Boolean) = general.copy(

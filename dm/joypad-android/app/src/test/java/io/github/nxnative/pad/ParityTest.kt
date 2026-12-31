@@ -151,6 +151,7 @@ class ParityTest {
             assertEquals(v.getDouble("steady"), s.tuning.steady, 1e-9)
             assertEquals(v.getDouble("hits"), s.tuning.hits, 1e-9)
             assertEquals(v.getInt("players"), g.players ?: 0)
+            assertEquals(v.getBoolean("oneHand"), s.oneHand)
             assertEquals(v.getJSONArray("wings").strings(), PadMode.entries.filter { s.custom(it).wings }.map { it.id })
         }
         val spanish = BuiltInProfile.load(File(System.getProperty("nxpad.vectors")!!).resolveSibling("games.json").readText(), "es")
@@ -178,7 +179,11 @@ class ParityTest {
         assertEquals(lists(vectors.getJSONObject("upToDate").getJSONObject("extras")), old.extras.mapValues { e -> e.value.map { it.id } })
         assertEquals(lists(vectors.getJSONObject("upToDate").getJSONObject("layout")), old.layout.mapValues { it.value.keys.sorted() })
         for (v in vectors.getJSONArray("following").objects()) {
-            assertEquals(v.toString(), v.getString("mode"), PadMode.following(PadMode.of(v.getString("preferred"))!!, v.getLong("styles"), GameInfo.Hold.entries[v.getInt("hold")]).id)
+            val preferred = PadMode.of(v.getString("preferred"))!!
+            val hold = GameInfo.Hold.entries[v.getInt("hold")]
+            assertEquals(v.toString(), v.getString("mode"), PadMode.following(preferred, v.getLong("styles"), hold).id)
+            assertEquals(v.toString(), v.getString("oneHand"), PadMode.following(preferred, v.getLong("styles"), hold, oneHand = true).id)
+            assertEquals(v.toString(), v.getString("played"), preferred.played(v.getLong("styles")).id)
         }
     }
 
@@ -280,6 +285,12 @@ class ParityTest {
         same("bye", Wire.bye(11))
         for (v in vectors.getJSONArray("sticks").objects()) {
             val s = PadSnapshot.of(setOf(PadButton.A, PadButton.LEFT_SL, PadButton.HOME, PadButton.ZL), Vec2(0.5f, 0.25f), Vec2(-0.75f, 1f), PadMode.of(v.getString("mode"))!!)
+            near("$v", v.getJSONArray("left"), s.leftStick.x.toDouble(), s.leftStick.y.toDouble())
+            near("$v", v.getJSONArray("right"), s.rightStick.x.toDouble(), s.rightStick.y.toDouble())
+            assertEquals("$v", listOf(v.getInt("leftButtons"), v.getInt("rightButtons"), v.getInt("extras")), listOf(s.leftButtons, s.rightButtons, s.extras))
+        }
+        for (v in vectors.getJSONArray("asPair").objects()) {
+            val s = PadSnapshot.asPair(setOf(PadButton.of(v.getString("button"))!!), Vec2(0.5f, -0.25f), PadMode.of(v.getString("mode"))!!)
             near("$v", v.getJSONArray("left"), s.leftStick.x.toDouble(), s.leftStick.y.toDouble())
             near("$v", v.getJSONArray("right"), s.rightStick.x.toDouble(), s.rightStick.y.toDouble())
             assertEquals("$v", listOf(v.getInt("leftButtons"), v.getInt("rightButtons"), v.getInt("extras")), listOf(s.leftButtons, s.rightButtons, s.extras))

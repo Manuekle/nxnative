@@ -309,6 +309,26 @@ extension PadSnapshot {
             self.rightStick = StickValue(rightStick)
         }
     }
+
+    /// One Joy-Con that stands for a pair (PadMode.standsForPair): its stick, L or R and ZL or ZR are both halves', and its
+    /// four face keys are X, A, B and Y by where they lie. A pair is held upright, so the stick is as the picture has it.
+    init(asPair buttons: Set<PadButton>, stick: CGVector, mode: PadMode) {
+        guard let side = mode.side else {
+            self.init(buttons: buttons, leftStick: stick, rightStick: stick, mode: mode)
+            return
+        }
+        let face = Dictionary(uniqueKeysWithValues: zip(StickRule.buttons(side, mode), StickRule.buttons(.right, .pair)))
+        var both: Set<PadButton> = []
+        for button in buttons {
+            switch button {
+            case .l, .r: both.formUnion([.l, .r])
+            case .zl, .zr: both.formUnion([.zl, .zr])
+            case .minus: both.insert(.plus)   // the one button for the game's menu that a left Joy-Con has
+            default: both.insert(face[button] ?? button)
+            }
+        }
+        self.init(buttons: both, leftStick: stick, rightStick: stick, mode: .pair)
+    }
 }
 
 /// What the game takes and who plays (GAME): sent after WELCOME, on every change and every 2 s. A host from before it never does.

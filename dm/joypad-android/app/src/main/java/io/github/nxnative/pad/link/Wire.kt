@@ -3,6 +3,7 @@ package io.github.nxnative.pad.link
 import io.github.nxnative.pad.model.PadButton
 import io.github.nxnative.pad.model.PadMode
 import io.github.nxnative.pad.model.Side
+import io.github.nxnative.pad.model.StickRule
 import io.github.nxnative.pad.model.TouchPoint
 import io.github.nxnative.pad.model.Vec2
 import io.github.nxnative.pad.model.Vec3
@@ -230,6 +231,24 @@ data class PadSnapshot(
                 when (mode) { PadMode.PAIR, PadMode.RIGHT_UP -> StickValue(right); PadMode.RIGHT -> StickValue(Vec2(-right.y, right.x)); else -> StickValue() },
                 buttons.fold(0) { all, b -> b.extra?.let { all or (1 shl it) } ?: all },
             )
+        }
+
+        /**
+         * One Joy-Con that stands for a pair ([PadMode.standsForPair]): its stick, L or R and ZL or ZR are both halves', and its four
+         * face keys are X, A, B and Y by where they lie. A pair is held upright, so the stick is as the picture has it.
+         */
+        fun asPair(buttons: Set<PadButton>, stick: Vec2, mode: PadMode): PadSnapshot {
+            val side = mode.side ?: return of(buttons, stick, stick, mode)
+            val face = StickRule.buttons(side, mode).zip(StickRule.buttons(Side.RIGHT, PadMode.PAIR)).toMap()
+            val both = buttons.flatMapTo(mutableSetOf()) { b ->
+                when (b) {
+                    PadButton.L, PadButton.R -> listOf(PadButton.L, PadButton.R)
+                    PadButton.ZL, PadButton.ZR -> listOf(PadButton.ZL, PadButton.ZR)
+                    PadButton.MINUS -> listOf(PadButton.PLUS)   // the one button for the game's menu that a left Joy-Con has
+                    else -> listOf(face[b] ?: b)
+                }
+            }
+            return of(both, stick, stick, PadMode.PAIR)
         }
     }
 }

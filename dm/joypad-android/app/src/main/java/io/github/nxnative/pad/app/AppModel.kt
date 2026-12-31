@@ -66,6 +66,8 @@ class GameSession(
     var lights by mutableStateOf(0)
     var latencyMs by mutableStateOf<Int?>(null)
 
+    /** What the game gets from the phone held so: [mode], or a pair one Joy-Con stands for ([PadMode.played]). */
+    var plays = mode
     /** The player picked a mode the game does not take now: kept until the game asks for other controllers. */
     var forced: PadMode? = null
     /** The game's host takes the touch screen area's fingers; null until it welcomes the phone. */
@@ -398,7 +400,9 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
         beat(screen == Screen.CONTROLLER && !suspended && (out.beats || rule != null && !covered))
         val to = active
         if (offline || to == null) return
-        to.link.push(PadSnapshot.of(out.buttons + pressed, sent.leftStick, sent.rightStick, mode))
+        val side = mode.side
+        to.link.push(if (to.plays == PadMode.PAIR && side != null) PadSnapshot.asPair(out.buttons + pressed, sent[side], mode)
+                     else PadSnapshot.of(out.buttons + pressed, sent.leftStick, sent.rightStick, mode))
         to.link.pushTouches(new.touches)
     }
 
@@ -461,29 +465,45 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
     }
 
     /** The player chose how to hold the phone: kept for this game, whatever the others have. */
-    fun choose(new: PadMode) {
+    fun choose(picked: PadMode) {
         val to = active.takeIf { !offline }
         val info = to?.info ?: GameInfo()
+        val both = picked.standsForPair(info.styles)
+        val new = if (both && to?.mode == PadMode.PAIR) picked.held(upright = true) else picked   // as a pair's are; sideways is a switch away
         profiles.setMode(if (info.hold == GameInfo.Hold.UPRIGHT) new.held(upright = false) else new, scope)   // upright is the game's wish for now, not the player's
         if (to == null) return hold(new)
-        to.forced = if (PadMode.following(new, info.styles, info.hold) == new) null else new
+        to.forced = if (PadMode.following(new, info.styles, info.hold, settings.oneHand) == new) null else new
         change(new, to)
+        if (both) showNotice(tr("The game takes a pair now: this Joy-Con plays as both"))
     }
 
     private fun change(new: PadMode, of: GameSession) {
         if (new == of.mode) return
         of.mode = new
-        if (of.id == activeID) hold(new)
-        of.link.setSides(new.sides)
+        of.plays = new.played(of.info?.styles ?: 0)
+        if (of.id == activeID) hold(new, of.plays)
+        of.link.setSides(of.plays.sides)
     }
 
-    /** The controller on the screen, its sensors and its buzz as [new]. */
-    private fun hold(new: PadMode) {
+    /** The game takes other controllers, and gets another one from the phone held as it is: at once, as it may be asking for it. */
+    private fun present(s: GameSession) {
+        val new = s.mode.played(s.info?.styles ?: 0)
+        if (new == s.plays) return
+        s.plays = new
+        if (s.id == activeID && !offline) {
+            motion.setMode(new)
+            rumble.setMode(new)
+        }
+        s.link.setSides(new.sides)
+    }
+
+    /** The controller on the screen as [new], its sensors and its buzz as what the game gets from it. */
+    private fun hold(new: PadMode, plays: PadMode = new) {
         mode = new
         wantsFlying = null
         clearInput()
-        motion.setMode(new)
-        rumble.setMode(new)
+        motion.setMode(plays)
+        rumble.setMode(plays)
         applySettings()
     }
 
@@ -623,7 +643,7 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
         s.link.onEvent = { handle(it, s) }
         s.link.onRumble = { if (s.shown) rumble.play(it) }
         val features = (if (motion.isAvailable) Wire.HAS_MOTION else 0) or (if (rumble.supported) Wire.HAS_RUMBLE else 0)
-        s.link.connect(s.endpoint, s.macID, s.macID?.let(store::key), s.mode.sides, phone.name, features)
+        s.link.connect(s.endpoint, s.macID, s.macID?.let(store::key), s.plays.sides, phone.name, features)
     }
 
     /** The game the touches and the motion go to; the one shown before gets a released controller and keeps its player. */
@@ -641,7 +661,7 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
         offlineGame = ProfileScope.General
         s.shown = true
         s.link.setMotion(motion)
-        hold(s.mode)
+        hold(s.mode, s.plays)
         choosing = (scope as? ProfileScope.Game)?.takeIf { !id.startsWith("address:") && profiles.isNew(it.key) }
     }
 
@@ -744,6 +764,7 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
                     wantsFlying = null
                     updateFlying()
                 }
+                present(s)
                 followGame(s)
             }
             is LinkEvent.NeedKey -> {
@@ -786,7 +807,7 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
     private fun wantedMode(s: GameSession): PadMode? {
         val settings = profiles.settings(s.gameKey)
         val info = s.info
-        return if (!settings.follow || s.forced != null || info == null) null else PadMode.following(settings.mode, info.styles, info.hold)
+        return if (!settings.follow || s.forced != null || info == null) null else PadMode.following(settings.mode, info.styles, info.hold, settings.oneHand)
     }
 
     private fun notPaired(s: GameSession, mac: Long?) {
