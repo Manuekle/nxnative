@@ -6,7 +6,7 @@ enum BuildTarget: String, CaseIterable, Identifiable {
     case mac = "mac-app"
 
     var id: String { rawValue }
-    var title: String { self == .mac ? "Mac" : "iPhone & iPad" }
+    var title: String { self == .mac ? "Mac" : String(localized: "iPhone & iPad") }
     var fileExtension: String { self == .mac ? "app" : "ipa" }
     var icon: String { self == .mac ? "desktopcomputer" : "iphone" }
 }
@@ -84,7 +84,7 @@ final class BuildSession: ObservableObject {
         output = nil
         lastError = nil
         gameName = nil
-        stage = "Starting packer"
+        stage = String(localized: "Starting packer")
         step = ""
         stageCount = ""
         fraction = nil
@@ -156,12 +156,12 @@ final class BuildSession: ObservableObject {
             gameName = event.name
             if let path = event.out, path.hasPrefix("/") { output = URL(fileURLWithPath: path) }
         case "stage":
-            stage = event.name ?? "Building"
-            step = event.step ?? ""
-            if let k = event.k, let n = event.n { stageCount = "Stage \(k) of \(n)" }
+            stage = event.name.map(Self.words) ?? String(localized: "Building")
+            step = event.step.map(Self.words) ?? ""
+            if let k = event.k, let n = event.n { stageCount = String(localized: "Stage \(k) of \(n)") }
             fraction = nil
         case "step":
-            step = event.step ?? ""
+            step = event.step.map(Self.words) ?? ""
             fraction = nil
         case "progress":
             fraction = event.frac.map { min(max($0, 0), 1) }
@@ -183,6 +183,19 @@ final class BuildSession: ObservableObject {
         }
     }
 
+    /// The script's name for a stage or a step, in the player's language where Stages.xcstrings has it. The log keeps the script's own.
+    static func words(_ name: String) -> String {
+        func look(_ key: String) -> String? {
+            let found = Bundle.main.localizedString(forKey: key, value: "", table: "Stages")
+            return found.isEmpty || found == key ? nil : found
+        }
+        if let whole = look(name) { return whole }
+        // "extract v524288", "check v524288 files": the same words around a version or a package's name
+        if let part = name.wholeMatch(of: #/(extract|unpack|pack|check) (.+?)( files)?/#),
+           let around = look("\(part.1) %@\(part.3 ?? "")") { return String(format: around, String(part.2)) }
+        return name
+    }
+
     private func appendDiagnostic(_ text: String) {
         diagnostics.append(text)
         if diagnostics.count > 100 { diagnostics.removeFirst(diagnostics.count - 100) }
@@ -194,12 +207,12 @@ final class BuildSession: ObservableObject {
             if let output, FileManager.default.fileExists(atPath: output.path) {
                 phase = .completed(output)
             } else {
-                phase = .failed("The packer exited without a built game. Open Build Log for details.")
+                phase = .failed(String(localized: "The packer exited without a built game. Open Build Log for details."))
             }
         } else if phase == .stopping {
             phase = .cancelled
         } else {
-            phase = .failed(lastError ?? "The packer stopped (code \(status)). Open Build Log for details.")
+            phase = .failed(lastError ?? String(localized: "The packer stopped (code \(status)). Open Build Log for details."))
         }
         onFinish?()
         onFinish = nil

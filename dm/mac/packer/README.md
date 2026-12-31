@@ -1,6 +1,6 @@
 # NX Packer
 
-NX Packer is a Mac app for building an nxnative game as a Mac app or an unsigned IPA. It shares the Wii Menu styling of [NX Pad](../../joypad/README.md) and runs the [packing script](../../../docs/frontends.md#building-the-nsp-script).
+NX Packer is a Mac app for building an nxnative game as a Mac app or an unsigned IPA. Its window is in Spanish on a Mac set to Spanish and in English otherwise; the build log is the packing script's, in English. It shares the Wii Menu styling of [NX Pad](../../joypad/README.md) and runs the [packing script](../../../docs/frontends.md#building-the-nsp-script).
 
 ## Install from the DMG
 
@@ -29,6 +29,10 @@ It sends GitHub nothing but the requests. The first version that can do this is 
 5. Select **Build Game**. The window shows the current stage and its progress, with details in **Build Log**. **Cancel** asks the packer to stop. Use **Show in Finder** when the build finishes.
 
 iPhone and iPad builds are unsigned. See [Install](../../../README.md#install) for sideloading. A Mac game built with this source takes [NX Pad](../../joypad/README.md) phones as controllers. The packer keeps reusable build files and its full stage logs under the game's build folder.
+
+## Texts
+
+Every text of the window needs its Spanish in [Localizable.xcstrings](Resources/Localizable.xcstrings). [Stages.xcstrings](Resources/Stages.xcstrings) has the packing script's names for stages and steps; one that is not there shows as the script sends it. `dm/tools/tests/test_packer_app.py` checks both.
 
 ## Build NX Packer
 

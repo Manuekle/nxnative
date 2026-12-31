@@ -121,7 +121,7 @@ struct PackerView: View {
                             Text(option.title)
                                 .font(AppFont.wii(15))
                                 .foregroundStyle(Wii.textStrong)
-                            Text("." + option.fileExtension)
+                            Text(verbatim: "." + option.fileExtension)
                                 .font(.caption)
                                 .foregroundStyle(Wii.muted)
                         }
@@ -137,12 +137,12 @@ struct PackerView: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     WiiHeading("Save to", size: 14)
-                    Text(output?.lastPathComponent ?? "Game folder")
+                    Text(output?.lastPathComponent ?? String(localized: "Game folder"))
                         .foregroundStyle(Wii.muted)
                         .font(.callout)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .help(output?.path ?? "The output stays beside the game files.")
+                        .help(output?.path ?? String(localized: "The output stays beside the game files."))
                 }
                 Spacer(minLength: 0)
                 if output != nil {
@@ -174,15 +174,15 @@ struct PackerView: View {
             switch build.phase {
             case .idle:
                 if checkout == nil || python == nil {
-                    statusLabel("Set up Build Tools", icon: "gearshape",
-                                detail: "Choose an nxnative checkout and Python 3.12 or newer.")
+                    statusLabel(String(localized: "Set up Build Tools"), icon: "gearshape",
+                                detail: String(localized: "Choose an nxnative checkout and Python 3.12 or newer."))
                 } else {
-                    statusLabel("Ready when you are", icon: "clock",
-                                detail: "First builds can take 30–60 minutes. Later builds reuse extracted files.")
+                    statusLabel(String(localized: "Ready when you are"), icon: "clock",
+                                detail: String(localized: "First builds can take 30–60 minutes. Later builds reuse extracted files."))
                 }
             case .building, .stopping:
                 HStack(alignment: .center) {
-                    statusLabel(build.phase == .stopping ? "Stopping build…" : build.gameName ?? "Building game",
+                    statusLabel(build.phase == .stopping ? String(localized: "Stopping build…") : build.gameName ?? String(localized: "Building game"),
                                 icon: "gearshape.2", detail: [build.stage, build.step].filter { !$0.isEmpty }.joined(separator: " · "))
                     Spacer()
                     if !build.stageCount.isEmpty {
@@ -201,7 +201,7 @@ struct PackerView: View {
                 }
             case let .completed(file):
                 HStack {
-                    statusLabel(build.hasNotes ? "Build complete with notes" : "Build complete",
+                    statusLabel(build.hasNotes ? String(localized: "Build complete with notes") : String(localized: "Build complete"),
                                 icon: "checkmark.circle", detail: file.lastPathComponent)
                     Spacer()
                     Button { NSWorkspace.shared.activateFileViewerSelecting([file]) } label: {
@@ -210,9 +210,9 @@ struct PackerView: View {
                     .buttonStyle(WiiButtonStyle(compact: true))
                 }
             case let .failed(message):
-                statusLabel("Build failed", icon: "exclamationmark.triangle", detail: message, color: Wii.red)
+                statusLabel(String(localized: "Build failed"), icon: "exclamationmark.triangle", detail: message, color: Wii.red)
             case .cancelled:
-                statusLabel("Build cancelled", icon: "stop.circle", detail: "Run Build Game to try again.")
+                statusLabel(String(localized: "Build cancelled"), icon: "stop.circle", detail: String(localized: "Run Build Game to try again."))
             }
             if !build.diagnostics.isEmpty {
                 DisclosureGroup("Build Log", isExpanded: $showingLog) {
@@ -290,7 +290,7 @@ struct PackerView: View {
         let ext = url.pathExtension.lowercased()
         guard FileManager.default.isReadableFile(atPath: url.path),
               folder || ext == "nup" || Self.packageExtensions.contains(ext) else {
-            inputError = "Choose a game folder or an NSP, XCI, NSZ, XCZ, or NUP file."
+            inputError = String(localized: "Choose a game folder or an NSP, XCI, NSZ, XCZ, or NUP file.")
             return false
         }
         if folder || ext == "nup" {
@@ -317,7 +317,7 @@ struct PackerView: View {
         guard !build.active else { return false }
         guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
               FileManager.default.isReadableFile(atPath: url.path) else {
-            inputError = "Choose a readable prod.keys file."
+            inputError = String(localized: "Choose a readable prod.keys file.")
             return false
         }
         keys = url
@@ -327,10 +327,10 @@ struct PackerView: View {
 
     private func chooseOutput() {
         let panel = NSSavePanel()
-        panel.title = "Choose where to save the build"
+        panel.title = String(localized: "Choose where to save the build")
         if let type = UTType(filenameExtension: target.fileExtension) { panel.allowedContentTypes = [type] }
         let gameName = game?.hasDirectoryPath == true ? game?.lastPathComponent : game?.deletingPathExtension().lastPathComponent
-        panel.nameFieldStringValue = (gameName ?? "Game") + "." + target.fileExtension
+        panel.nameFieldStringValue = (gameName ?? String(localized: "Game")) + "." + target.fileExtension
         panel.directoryURL = game?.hasDirectoryPath == true ? game : game?.deletingLastPathComponent()
         if panel.runModal() == .OK { output = panel.url }
     }
@@ -342,7 +342,7 @@ struct PackerView: View {
     private func selectCheckout(_ url: URL) -> Bool {
         guard (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
               let root = BuildTools.checkout(containing: url) else {
-            inputError = "This folder does not contain the nxnative packing script."
+            inputError = String(localized: "This folder does not contain the nxnative packing script.")
             return false
         }
         checkoutPath = root.path
@@ -357,7 +357,7 @@ struct PackerView: View {
     private func selectPython(_ url: URL) -> Bool {
         guard FileManager.default.isExecutableFile(atPath: url.path),
               (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true else {
-            inputError = "Choose a Python executable, such as venv/bin/python3."
+            inputError = String(localized: "Choose a Python executable, such as venv/bin/python3.")
             return false
         }
         pythonPath = url.path
@@ -365,11 +365,11 @@ struct PackerView: View {
         return true
     }
 
-    private func choose(withTitle title: String, files: Bool = false, directories: Bool = false,
+    private func choose(withTitle title: LocalizedStringResource, files: Bool = false, directories: Bool = false,
                         types: [UTType] = []) -> URL? {
         let panel = NSOpenPanel()
-        panel.title = title
-        panel.prompt = "Choose"
+        panel.title = String(localized: title)
+        panel.prompt = String(localized: "Choose")
         panel.canChooseFiles = files
         panel.canChooseDirectories = directories
         panel.allowedContentTypes = types
@@ -378,8 +378,8 @@ struct PackerView: View {
 }
 
 private struct PickerCard: View {
-    let title: String
-    let hint: String
+    let title: LocalizedStringResource
+    let hint: LocalizedStringResource
     let icon: String
     let selection: URL?
     let choose: () -> Void
@@ -392,17 +392,17 @@ private struct PickerCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(AppFont.wii(15)).foregroundStyle(Wii.textStrong)
-                Text(selection?.lastPathComponent ?? hint)
+                Text(verbatim: selection?.lastPathComponent ?? String(localized: hint))
                     .font(.callout)
                     .foregroundStyle(Wii.muted)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .help(selection?.path ?? hint)
+                    .help(Text(verbatim: selection?.path ?? String(localized: hint)))
             }
             Spacer(minLength: 0)
             Button(selection == nil ? "Choose…" : "Change…", action: choose)
                 .buttonStyle(WiiButtonStyle(compact: true))
-                .accessibilityLabel(selection == nil ? "Choose " + title : "Change " + title)
+                .accessibilityLabel(selection == nil ? Text("Choose \(String(localized: title))") : Text("Change \(String(localized: title))"))
         }
         .padding(12)
         .frame(minHeight: 66)

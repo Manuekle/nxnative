@@ -98,7 +98,7 @@ final class Updates: ObservableObject {
                     state = .current
                 }
             } catch {
-                if state == .looking { state = .failed("GitHub did not answer. Check that this Mac is on the internet.", nil) }
+                if state == .looking { state = .failed(String(localized: "GitHub did not answer. Check that this Mac is on the internet."), nil) }
             }
         }
     }
@@ -106,7 +106,7 @@ final class Updates: ObservableObject {
     /// Downloads and installs `release`; `then` runs once it is in place, to open it.
     func install(_ release: Release, checkout: URL?, then: @escaping @MainActor (URL) -> Void = Updates.reopen) {
         share = 0
-        state = .loading(release, "Downloading NX Packer \(release.version)")
+        state = .loading(release, String(localized: "Downloading NX Packer \(release.version)"))
         job = Task {
             let folder = FileManager.default.temporaryDirectory.appending(path: "NXPacker-" + UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: folder) }
@@ -117,14 +117,14 @@ final class Updates: ObservableObject {
                 try await Self.check(image, release)
                 share = nil
                 if let checkout, Self.isUnzipped(checkout) {
-                    state = .loading(release, "Downloading the source it builds with")
+                    state = .loading(release, String(localized: "Downloading the source it builds with"))
                     let zip = try await fetch(release.source) { _ in }
                     defer { try? FileManager.default.removeItem(at: zip) }
                     let source = try await Self.unzip(zip, beside: checkout)
                     UserDefaults.standard.set(source.path, forKey: "checkoutPath")
                 }
                 try Task.checkCancellation()
-                state = .loading(release, "Installing")
+                state = .loading(release, String(localized: "Installing"))
                 guard Self.canReplace(app) else {
                     let kept = try FileManager.default.url(for: .downloadsDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                         .appending(path: image.lastPathComponent)
@@ -139,7 +139,7 @@ final class Updates: ObservableObject {
             } catch is CancellationError {
                 state = .found(release)
             } catch let error as URLError {
-                state = error.code == .cancelled ? .found(release) : .failed("GitHub did not answer. Check that this Mac is on the internet.", release)
+                state = error.code == .cancelled ? .found(release) : .failed(String(localized: "GitHub did not answer. Check that this Mac is on the internet."), release)
             } catch {
                 state = .failed(error.localizedDescription, release)
             }
@@ -170,7 +170,7 @@ final class Updates: ObservableObject {
     nonisolated static func check(_ image: URL, _ release: Release) async throws {
         let data = try Data(contentsOf: image, options: .mappedIfSafe)
         guard data.count == release.size, SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == release.sha256 else {
-            throw Problem("The download did not arrive whole.")
+            throw Problem(String(localized: "The download did not arrive whole."))
         }
     }
 
@@ -187,7 +187,7 @@ final class Updates: ObservableObject {
         try run("/usr/bin/ditto", "-x", "-k", zip.path, part.path)
         guard let root = try files.contentsOfDirectory(at: part, includingPropertiesForKeys: nil)
             .first(where: { files.isReadableFile(atPath: $0.appending(path: BuildRequest.script).path) }) else {
-            throw Problem("The source has no packing script.")
+            throw Problem(String(localized: "The source has no packing script."))
         }
         let place = checkout.deletingLastPathComponent().appending(path: root.lastPathComponent)
         // There from an earlier try, whole: it got its name only after it was unpacked
@@ -214,7 +214,7 @@ final class Updates: ObservableObject {
         try run("/usr/bin/ditto", volume.appending(path: "NX Packer.app").path, new.path)
         let info = NSDictionary(contentsOf: new.appending(path: "Contents/Info.plist"))
         guard info?["CFBundleIdentifier"] as? String == bundleID, info?["CFBundleShortVersionString"] as? String == version else {
-            throw Problem("The disk image does not hold NX Packer \(version).")
+            throw Problem(String(localized: "The disk image does not hold NX Packer \(version)."))
         }
         try run("/usr/bin/codesign", "--verify", "--deep", "--strict", new.path)
         _ = try files.replaceItemAt(app, withItemAt: new)
@@ -237,7 +237,7 @@ final class Updates: ObservableObject {
         process.standardError = FileHandle.nullDevice
         try process.run()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw Problem("\(URL(fileURLWithPath: tool).lastPathComponent) stopped with code \(process.terminationStatus).") }
+        guard process.terminationStatus == 0 else { throw Problem(String(localized: "\(URL(fileURLWithPath: tool).lastPathComponent) stopped with code \(process.terminationStatus).")) }
     }
 }
 
@@ -269,23 +269,23 @@ struct UpdatePanel: View {
 
     private var title: String {
         switch updates.state {
-        case .idle, .looking: "Looking for a newer version…"
-        case .current: "NX Packer \(updates.version) is the latest version"
-        case let .found(release): "NX Packer \(release.version) is out"
+        case .idle, .looking: String(localized: "Looking for a newer version…")
+        case .current: String(localized: "NX Packer \(updates.version) is the latest version")
+        case let .found(release): String(localized: "NX Packer \(release.version) is out")
         case let .loading(_, step): step
-        case let .byHand(release): "NX Packer \(release.version) is in Downloads"
-        case .failed: "The update did not work"
+        case let .byHand(release): String(localized: "NX Packer \(release.version) is in Downloads")
+        case .failed: String(localized: "The update did not work")
         }
     }
 
     private var detail: String? {
         switch updates.state {
         case .found:
-            if busy { return "You have \(updates.version). It can be installed when the build ends." }
-            guard let checkout else { return "You have \(updates.version)." }
-            return Updates.isUnzipped(checkout) ? "You have \(updates.version). The source it builds with comes along."
-                                                : "You have \(updates.version). Your nxnative folder is a git checkout: pull it yourself."
-        case .byHand: return "Quit NX Packer, drag the new one from the window that opened to Applications, and open it."
+            if busy { return String(localized: "You have \(updates.version). It can be installed when the build ends.") }
+            guard let checkout else { return String(localized: "You have \(updates.version).") }
+            return Updates.isUnzipped(checkout) ? String(localized: "You have \(updates.version). The source it builds with comes along.")
+                                                : String(localized: "You have \(updates.version). Your nxnative folder is a git checkout: pull it yourself.")
+        case .byHand: return String(localized: "Quit NX Packer, drag the new one from the window that opened to Applications, and open it.")
         case let .failed(message, _): return message
         default: return nil
         }

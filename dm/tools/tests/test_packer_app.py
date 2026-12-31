@@ -138,5 +138,30 @@ class PackerUpdate(unittest.TestCase):
                          ('failed: The download did not arrive whole.', '0.1.9', ['nxnative-old']))
 
 
+@unittest.skipUnless(sys.platform == 'darwin' and shutil.which('swiftc'), 'needs a Mac with swiftc')
+class PackerWords(unittest.TestCase):
+    def spanish(self, table):
+        strings = json.loads((REPO / f'dm/mac/packer/Resources/{table}.xcstrings').read_text(encoding='utf-8'))['strings']
+        for key, entry in strings.items():
+            if entry.get('shouldTranslate', True):
+                self.assertTrue(entry['localizations']['es']['stringUnit']['value'].strip(), key)
+        return strings
+
+    def test_every_text_has_its_spanish(self):
+        # the keys as the compiler finds them, so that a number's format counts too
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(['swiftc', '-swift-version', '5', '-parse-as-library', '-module-name', 'Packer', '-emit-localized-strings', '-emit-localized-strings-path', d,
+                            '-c', *(REPO / 'dm/mac/packer/Sources').glob('*.swift'), UPDATES[-1]], check=True, cwd=d)
+            used = {e['key'] for f in Path(d).glob('*.stringsdata') for e in json.loads(f.read_text())['tables'].get('Localizable', [])}
+        self.assertGreater(len(used), 50)
+        self.assertEqual(used, set(self.spanish('Localizable')))
+
+    def test_stage_names_are_the_scripts(self):
+        script = (REPO / 'scripts/build_ipa_from_nsp.py').read_text(encoding='utf-8')
+        for key in self.spanish('Stages'):
+            with self.subTest(key=key):
+                self.assertTrue(all(part in script for part in key.split('%@')), key)
+
+
 if __name__ == '__main__':
     unittest.main()
