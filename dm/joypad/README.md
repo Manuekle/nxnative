@@ -125,6 +125,8 @@ Each phone is one player, beside the other controllers the Mac has. Up to eight 
 
 **Test motion and vibration** (in the menu and in every profile) shows what the game would get: the six values of the gyroscope and the accelerometer, the steering angle, the samples a second, and a mark for each movement once the phone has seen it (tilt left, tilt right, twist, shake). Below it, four samples play through the same path as a game's rumble: an engine, bumps, a blast and a coin.
 
+The picture stays the way it is turned from the first touch on the controller on (`AppModel.steady`), and in the motion test. A phone tilted far enough would turn it over otherwise: the held keys let go, and the sensors' sides swap. The menu lets it turn again.
+
 One phone cannot move like two hands, and the packet has one stream of samples for both Joy-Cons. The wings (`Wings` in `MotionFrame.swift`) make that stream up from the phone's: gravity as two Joy-Cons that point ahead, face up, would have it, leaning 1.4 times as far as the phone does; the rates of that lean; and the flaps as rates about x and y, whose sums tell the left wing (−x−y) from the right one (y−x). They turn on by themselves while the game takes nothing but a pair (GAME's styles have bit 2 and none of bits 0, 3 and 4).
 
 A Joy-Con's motor plays a low and a high tone, each with its own strength; a phone's does not. NX Pad splits what the game sends in two: what goes on (an engine) becomes a steady buzz that settles to **Steady buzz** of its strength after a moment, and what jumps up (a crash, a coin) becomes a tap of its own, as hard as **Hits** says and sharper the higher the tone.
@@ -147,6 +149,8 @@ The phone stays linked to every open game of its paired Macs and keeps its playe
 | **This game has no place for another player now** | More controllers are linked than the game takes, or the mode takes fewer | Pick a mode for more players, or let another controller go; the phone plays when a place comes free |
 | The controller changes by itself between a pair and one Joy-Con | The game asked for the other one | Turn **Change by itself when the game asks** off in the game's profile |
 | Mario Kart drives by itself | The game's own Smart Steering and Auto-Accelerate are on | Turn both off in the game, where you pick the kart (**+**) |
+| The controller is upside down | The phone was taken up the other way round after the first touch, and the picture no longer turns while it is played | Open the menu: the picture turns; or turn the phone round |
+| The aim creeps to the side by itself (Android) | The phone's gyroscope reads a turn while it lies still | Lay the phone down for a few seconds with a game or the motion test open: NX Pad learns the error and takes it off |
 | The controller lags | A busy or distant Wi-Fi network | The menu shows the latency; a 5 GHz network close to both helps |
 
 On the Mac, the game's log names what happened with each phone in its `[nxpad]` lines; `DM_NXPAD_LOG=1` adds each phone's packets once a second.

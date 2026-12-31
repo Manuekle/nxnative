@@ -46,7 +46,7 @@ struct ControllerScreen: View {
         .onChange(of: settings) { _, _ in
             model.applySettings()
         }
-        .onAppear { model.setCovered(false) }
+        .onAppear { model.setCovered(model.choosing != nil) }
         .onChange(of: showMenu) { _, open in
             model.setCovered(open)
         }

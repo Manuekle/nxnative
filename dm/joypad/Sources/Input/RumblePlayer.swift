@@ -41,6 +41,7 @@ final class RumblePlayer: @unchecked Sendable {
     private var enabled = true
     private var mode: PadMode = .pair
     private var mixer = RumbleMixer()
+    /// The vibration test's sample while it plays: the game's own rumble waits, or the two would chop each other up.
     private var sample: DispatchSourceTimer?
 
     func configure(enabled: Bool, strength: Double, tuning: RumbleTuning) {
@@ -57,7 +58,9 @@ final class RumblePlayer: @unchecked Sendable {
     }
 
     func play(_ frame: RumbleFrame) {
-        queue.async { [self] in render(frame) }
+        queue.async { [self] in
+            if sample == nil { render(frame) }
+        }
     }
 
     func play(_ s: Sample) {
@@ -156,9 +159,10 @@ final class RumblePlayer: @unchecked Sendable {
                 try? self.engine?.start()
             }
         }
-        e.stoppedHandler = { [weak self] _ in
+        e.stoppedHandler = { [weak self, weak e] _ in
             guard let self else { return }
             self.queue.async {
+                guard let e, self.engine === e else { return }   // an old one's word is not about the one that plays now
                 self.engine = nil
                 self.low = nil
                 self.high = nil

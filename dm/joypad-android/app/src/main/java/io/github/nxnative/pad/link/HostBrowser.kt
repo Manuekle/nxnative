@@ -83,6 +83,8 @@ class HostBrowser(context: Context, private val allowed: () -> Boolean) {
     /** One browse, from start to stop: what comes in after that is not taken. */
     private inner class Search(private val nsd: NsdManager) : NsdManager.DiscoveryListener {
         private val found = mutableMapOf<String, Host>()
+        /** The names on the network now, whether their address is known or not. */
+        private val listed = mutableSetOf<String>()
         /** Names whose address is still to be asked for, one at a time (Android 13 and older). */
         private val asking = ArrayDeque<NsdServiceInfo>()
         private val watching = mutableMapOf<String, Any>()
@@ -108,18 +110,32 @@ class HostBrowser(context: Context, private val allowed: () -> Boolean) {
         }
 
         override fun onServiceFound(info: NsdServiceInfo) = here {
-            if (Build.VERSION.SDK_INT >= 34) watch(info) else {
-                asking.addLast(info)
-                if (asking.size == 1) ask()
-            }
+            listed += info.serviceName
+            lookUp(info)
         }
 
         override fun onServiceLost(info: NsdServiceInfo) = here {
+            listed -= info.serviceName
             if (Build.VERSION.SDK_INT >= 34) watching.remove(info.serviceName)?.let(::unwatch)
             lost(info.serviceName)
         }
 
+        private fun lookUp(info: NsdServiceInfo) {
+            if (Build.VERSION.SDK_INT >= 34) return watch(info)
+            asking.addLast(info)
+            if (asking.size == 1) ask()
+        }
+
+        /**
+         * Android would not look the address up, as it does while it still has another at work (the one from before the app was away):
+         * once more in a moment, for as long as the game is there. Nothing else would bring it to the list.
+         */
+        private fun again(info: NsdServiceInfo) {
+            main.postDelayed({ if (search === this && info.serviceName in listed && info.serviceName !in found) lookUp(info) }, 1000)
+        }
+
         private fun take(info: NsdServiceInfo, addresses: List<InetAddress>) {
+            if (info.serviceName !in listed) return   // it closed while its address was looked up
             val address = addresses.firstOrNull { it is Inet4Address } ?: addresses.firstOrNull() ?: return
             found[info.serviceName] = Host.of(info.serviceName, address, info.port, info.attributes)
             update(found)
@@ -133,7 +149,10 @@ class HostBrowser(context: Context, private val allowed: () -> Boolean) {
         private fun watch(info: NsdServiceInfo) {
             if (info.serviceName in watching) return
             val callback = object : NsdManager.ServiceInfoCallback {
-                override fun onServiceInfoCallbackRegistrationFailed(error: Int) = here { watching.remove(info.serviceName) }
+                override fun onServiceInfoCallbackRegistrationFailed(error: Int) = here {
+                    watching.remove(info.serviceName)
+                    again(info)
+                }
                 override fun onServiceUpdated(new: NsdServiceInfo) = here { take(new, new.hostAddresses) }
                 override fun onServiceLost() = here { lost(info.serviceName) }
                 override fun onServiceInfoCallbackUnregistered() = Unit
@@ -155,7 +174,10 @@ class HostBrowser(context: Context, private val allowed: () -> Boolean) {
                 ask()
             }
             nsd.resolveService(info, object : NsdManager.ResolveListener {
-                override fun onResolveFailed(info: NsdServiceInfo, error: Int) = next()
+                override fun onResolveFailed(failed: NsdServiceInfo, error: Int) {
+                    here { again(info) }
+                    next()
+                }
                 override fun onServiceResolved(new: NsdServiceInfo) {
                     here { take(new, listOfNotNull(new.host)) }
                     next()

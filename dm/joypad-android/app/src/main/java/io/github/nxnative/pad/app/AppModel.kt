@@ -97,6 +97,14 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
     var editing by mutableStateOf<PadMode?>(null)
     /** The screen stands up: an upright Joy-Con is on it. */
     val upright get() = (editing ?: if (screen == Screen.CONTROLLER) mode else PadMode.PAIR).upright
+    /**
+     * The picture stays the way it is turned: the player has their fingers on it, and in a game played by moving the phone it would turn
+     * over in the middle, with the sensors' sides, and take the held keys along. The menu lets it turn again.
+     */
+    var steady by mutableStateOf(false)
+        private set
+    /** Something was touched on the controller since it came up: the phone is held the way its picture is. */
+    private var inHand = false
     /** The controller shows without a game, to try it out. */
     var offline by mutableStateOf(false)
         private set
@@ -262,6 +270,7 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
         screen = Screen.CONNECT
         rumble.stop()
         updateMotion()
+        updateSteady()
     }
 
     /** The next open game, in the order they were linked. */
@@ -364,6 +373,10 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
 
     fun update(new: InputFrame) {
         if (settings.pressHaptics && (new.keys - touched.keys).isNotEmpty()) rumble.press()
+        if (!inHand && new != InputFrame()) {
+            inHand = true
+            updateSteady()
+        }
         touched = new
         send()
     }
@@ -454,7 +467,13 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
     /** A page opened over the controller, or closed. */
     fun setCovered(on: Boolean) {
         covered = on
+        updateSteady()
         if (screen == Screen.CONTROLLER) send()
+    }
+
+    private fun updateSteady() {
+        if (screen != Screen.CONTROLLER || covered || suspended) inHand = false
+        steady = inHand || testingMotion
     }
 
     /** A touch screen area for a game whose host takes none: say why it does nothing, once. */
@@ -495,13 +514,16 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
             rumble.setMode(new)
         }
         s.link.setSides(new.sides)
+        if (s.id == activeID && !offline) send()   // what the fingers hold goes on: the link starts from nothing
     }
 
     /** The controller on the screen as [new], its sensors and its buzz as what the game gets from it. */
     private fun hold(new: PadMode, plays: PadMode = new) {
+        if (new.upright != mode.upright) inHand = false   // the picture turns with it first
         mode = new
         wantsFlying = null
         clearInput()
+        updateSteady()
         motion.setMode(plays)
         rumble.setMode(plays)
         applySettings()
@@ -536,6 +558,7 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
     fun setTestingMotion(on: Boolean) {
         testingMotion = on
         updateMotion()
+        updateSteady()
     }
 
     /** Something to feel, with the settings of [scope]; the game's own come back once it is over. */
@@ -570,6 +593,7 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
             browser.stop()
         }
         updateMotion()
+        updateSteady()
     }
 
     // Sessions
@@ -697,6 +721,7 @@ class AppModel(context: Context, private val phone: Phone, val updates: Updates 
             screen = Screen.CONNECT
             rumble.stop()
             updateMotion()
+            updateSteady()
         }
     }
 

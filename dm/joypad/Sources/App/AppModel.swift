@@ -73,6 +73,11 @@ final class AppModel {
     var editing: PadMode?
     /// The screen stands up: an upright Joy-Con is on it.
     var upright: Bool { (editing ?? (screen == .controller ? mode : .pair)).upright }
+    /// The picture stays the way it is turned: the player has their fingers on it, and in a game played by moving the phone it would
+    /// turn over in the middle, with the sensors' sides, and take the held keys along. The menu lets it turn again.
+    private(set) var steady = false
+    /// Something was touched on the controller since it came up: the phone is held the way its picture is.
+    @ObservationIgnored private var inHand = false
     /// The controller shows without a game, to try it out.
     private(set) var offline = false
     /// The game whose profile is tried out offline, if any: its key and name.
@@ -255,6 +260,7 @@ final class AppModel {
         suspended = false
         clearInput()
         screen = .connect
+        updateSteady()
         motion.stop()
         rumble.stop()
         UIApplication.shared.isIdleTimerDisabled = false
@@ -373,6 +379,10 @@ final class AppModel {
 
     func update(_ newFrame: InputFrame) {
         touched = newFrame
+        if !inHand, newFrame != InputFrame() {
+            inHand = true
+            updateSteady()
+        }
         send()
     }
 
@@ -467,7 +477,14 @@ final class AppModel {
     /// The menu or the layout editor opened over the controller, or closed.
     func setCovered(_ on: Bool) {
         covered = on
+        updateSteady()
         if screen == .controller { send() }
+    }
+
+    private func updateSteady() {
+        if screen != .controller || covered || suspended { inHand = false }
+        let on = inHand || testingMotion
+        if on != steady { steady = on }
     }
 
     /// A touch screen area for a game whose host takes none: say why it does nothing, once.
@@ -509,13 +526,16 @@ final class AppModel {
             rumble.setMode(new)
         }
         s.link.setSides(new.sides)
+        if s.id == activeID, !offline { send() }   // what the fingers hold goes on: the link starts from nothing
     }
 
     /// The controller on the screen as `newMode`, its sensors and its buzz as what the game gets from it.
     private func hold(_ newMode: PadMode, plays: PadMode? = nil) {
+        if newMode.upright != mode.upright { inHand = false }   // the picture turns with it first
         mode = newMode
         wantsFlying = nil
         clearInput()
+        updateSteady()
         motion.setMode(plays ?? newMode)
         rumble.setMode(plays ?? newMode)
         applySettings()
@@ -553,6 +573,7 @@ final class AppModel {
     func setTestingMotion(_ on: Bool) {
         testingMotion = on
         updateMotion()
+        updateSteady()
     }
 
     /// Something to feel, with the settings of `scope`.
@@ -579,6 +600,7 @@ final class AppModel {
                 for s in sessions { s.link.suspend() }
                 motion.stop()
                 rumble.stop()
+                updateSteady()
             }
             browser.stop()
         case .active:
@@ -733,6 +755,7 @@ final class AppModel {
         } else if screen == .controller, !offline {
             connectNotice = notice
             screen = .connect
+            updateSteady()
             motion.stop()
             rumble.stop()
             UIApplication.shared.isIdleTimerDisabled = false
@@ -857,6 +880,9 @@ final class AppModel {
     }
 
     // MARK: Helpers
+
+    /// This app's version, as the download page has it.
+    nonisolated static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
     /// The Switch's player light patterns, players 1 to 8.
     nonisolated static func defaultLights(_ player: Int) -> UInt8 {

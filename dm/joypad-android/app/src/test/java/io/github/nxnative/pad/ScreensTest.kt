@@ -117,6 +117,8 @@ class ScreensTest {
     @Test fun games() {
         show()
         picture("connect-empty")
+        assertTrue(model.updates.version, Regex("""\d+\.\d+\.\d+""").matches(model.updates.version))
+        compose.onNodeWithText("NX Pad ${model.updates.version}").assertExists()
         compose.runOnUiThread {
             model.profiles.changeAutoJoin(false)
             model.store.add(7, "Studio Mac", ByteArray(32) { 1 })
@@ -281,7 +283,7 @@ class ScreensTest {
 
     @Test @Config(qualifiers = "w390dp-h844dp-port-xhdpi") fun uprightJoyCon() {
         val stands = mutableListOf<Boolean>()
-        compose.setContent { RootView(model, onStand = { stands += it }, pages = pages) }
+        compose.setContent { RootView(model, onStand = { upright, _ -> stands += upright }, pages = pages) }
         val jamboree = BuiltInProfile.named("0100965017338000")!!.let { ProfileScope.Game(it.id, it.title) }
         compose.waitForIdle()
         assertEquals("the games screen lies down", listOf(false), stands)
@@ -429,8 +431,13 @@ class ScreensTest {
         takes.set(0x1a to 1)
         until("one Joy-Con") { sides() == 2 }
         assertEquals(PadMode.RIGHT_UP, model.mode)
+        // A key held meanwhile stays held, though the finger does not move
+        touch(MotionEvent.ACTION_DOWN, key("key.zr"))
+        until("the trigger of one") { got.get()[3] == 1 shl PadButton.ZR.bit!! }
         takes.set(0x6 to 2)
         until("the pair again") { sides() == 3 }
+        until("the held trigger") { got.get()[1] == 1 shl PadButton.ZL.bit!! && got.get()[3] == 1 shl PadButton.ZR.bit!! }
+        touch(MotionEvent.ACTION_UP, key("key.zr"))
         takes.set(0x1a to 1)
         until("one Joy-Con again") { sides() == 2 }
         assertEquals(PadMode.RIGHT_UP, model.mode)

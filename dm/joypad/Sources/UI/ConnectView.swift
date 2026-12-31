@@ -58,6 +58,9 @@ struct ConnectView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
+            Text(verbatim: "NX Pad \(AppModel.version)")
+                .font(AppFont.wii(15))
+                .foregroundStyle(Wii.muted)
             Spacer()
             Button {
                 model.resetPairing()

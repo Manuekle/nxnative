@@ -85,7 +85,12 @@ fun MotionTestContent(model: AppModel, scope: ProfileScope, reading: MotionSourc
                 AxisBar("Accel X", reading.acc.x.toDouble(), 3.0, "G")
                 AxisBar("Accel Y", reading.acc.y.toDouble(), 3.0, "G")
                 AxisBar("Accel Z", reading.acc.z.toDouble(), 3.0, "G")
-                Label(tr("%lld samples a second", seen.rate) + if (model.motion.hasGyro) "" else " · " + tr("this phone has no gyroscope: tilt and shake only"), 12.sp, Wii.muted, digits = true)
+                Label(tr("%lld samples a second", seen.rate) + when {
+                    model.motion.hasGyro -> ""
+                    model.motion.hasCompass -> " · " + tr("no gyroscope: turns come from the compass")
+                    else -> " · " + tr("this phone has no gyroscope: tilt and shake only")
+                }, 12.sp, Wii.muted, digits = true)
+                if (model.motion.hasGyro) Label(tr("If the aim drifts by itself, lay the phone down for a few seconds: NX Pad learns the gyroscope's error and takes it off."), 12.sp, Wii.muted)
             }
         }
         Column(Modifier.fillMaxWidth().wiiChannel().padding(12.dp), Arrangement.spacedBy(8.dp)) {

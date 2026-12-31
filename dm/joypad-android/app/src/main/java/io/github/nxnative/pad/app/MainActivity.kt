@@ -2,6 +2,7 @@ package io.github.nxnative.pad.app
 
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -87,9 +89,28 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         app.phone.setFastWifi(on)
     }
 
-    /** An upright Joy-Con is on the screen, which stands up with it. */
-    private fun stand(upright: Boolean) {
-        requestedOrientation = if (upright) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    private var upright = false
+    private var steady = false
+
+    /** An upright Joy-Con is on the screen, which stands up with it, or it stays the way it is turned now (AppModel.steady). */
+    private fun stand(upright: Boolean, steady: Boolean) {
+        this.upright = upright
+        this.steady = steady
+        turn()
+    }
+
+    private fun turn() {
+        val lying = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE   // not yet, when it just stood up
+        requestedOrientation = when {
+            upright -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            steady && lying -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        turn()
     }
 
     // Which way the screen is turned: the sensors' frame depends on it, and from one landscape to the other nothing else tells
@@ -98,15 +119,12 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
     override fun onDisplayAdded(displayId: Int) = Unit
     override fun onDisplayRemoved(displayId: Int) = Unit
 
-    private fun turned() {
-        val display = if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
-        display?.let { app.model.motion.setRotation(it.rotation) }
-    }
+    private fun turned() = app.model.motion.setRotation(ContextCompat.getDisplayOrDefault(this).rotation)
 }
 
 @Composable
-fun RootView(model: AppModel, onPlaying: (Boolean) -> Unit = {}, onStand: (Boolean) -> Unit = {}, pages: Pages = remember { Pages() }) = Box(Modifier.fillMaxSize()) {
-    LaunchedEffect(model.upright) { onStand(model.upright) }
+fun RootView(model: AppModel, onPlaying: (Boolean) -> Unit = {}, onStand: (upright: Boolean, steady: Boolean) -> Unit = { _, _ -> }, pages: Pages = remember { Pages() }) = Box(Modifier.fillMaxSize()) {
+    LaunchedEffect(model.upright, model.steady) { onStand(model.upright, model.steady) }
     LaunchedEffect(Unit) {
         var last = model.screen
         snapshotFlow { model.screen }.collect {

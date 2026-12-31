@@ -29,6 +29,7 @@ class MotionSource(context: Context) : MotionFeed, SensorEventListener {
     private val accelerometer = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val gyroscope = sensors?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val gravitySensor = sensors?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+    private val compass = if (gyroscope == null) sensors?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) else null
     private var thread: HandlerThread? = null
 
     private val lock = Any()
@@ -45,10 +46,14 @@ class MotionSource(context: Context) : MotionFeed, SensorEventListener {
     private var acc = Vec3(0f, 0f, -1f)
     private var gravity = Vec3(0f, 0f, -1f)
     private val tilt = TiltRate()
+    private val heading = CompassRate()
+    private val rest = GyroRest()
 
     val isAvailable get() = accelerometer != null
-    /** Without a gyroscope (some cheap phones) the game gets the tilt (TiltRate) and the shakes, but no turn to the sides. */
+    /** Without a gyroscope (some cheap phones) the game gets the tilt (TiltRate) and the shakes; the turn to the sides takes a compass. */
     val hasGyro get() = gyroscope != null
+    /** The turn to the sides of a phone without a gyroscope comes from its compass (CompassRate). */
+    val hasCompass get() = compass != null
 
     fun start() {
         if (thread != null || accelerometer == null) return
@@ -58,6 +63,7 @@ class MotionSource(context: Context) : MotionFeed, SensorEventListener {
         sensors?.registerListener(this, accelerometer, PERIOD_US, 0, handler)
         gyroscope?.let { sensors?.registerListener(this, it, PERIOD_US, 0, handler) }
         gravitySensor?.let { sensors?.registerListener(this, it, PERIOD_US, 0, handler) }
+        compass?.let { sensors?.registerListener(this, it, PERIOD_US, 0, handler) }
     }
 
     fun stop() {
@@ -110,10 +116,11 @@ class MotionSource(context: Context) : MotionFeed, SensorEventListener {
                 acc = Vec3(-v[0] / G, -v[1] / G, -v[2] / G)
                 // A phone that does not tell gravity apart: what the accelerometer reads, smoothed over a tenth of a second
                 if (gravitySensor == null) gravity = Vec3(gravity.x + (acc.x - gravity.x) * 0.1f, gravity.y + (acc.y - gravity.y) * 0.1f, gravity.z + (acc.z - gravity.z) * 0.1f)
-                if (gyroscope == null) add(acc, tilt.next(acc, event.timestamp), event.timestamp)
+                if (gyroscope == null) add(acc, tilt.next(acc, event.timestamp) + heading.about(tilt.down, event.timestamp), event.timestamp)
             }
             Sensor.TYPE_GRAVITY -> gravity = Vec3(-v[0] / G, -v[1] / G, -v[2] / G)
-            Sensor.TYPE_GYROSCOPE -> add(acc, Vec3(v[0], v[1], v[2]), event.timestamp)
+            Sensor.TYPE_MAGNETIC_FIELD -> heading.next(Vec3(v[0], v[1], v[2]), tilt.down, event.timestamp)
+            Sensor.TYPE_GYROSCOPE -> add(acc, rest.next(acc, Vec3(v[0], v[1], v[2]), event.timestamp), event.timestamp)
         }
     }
 

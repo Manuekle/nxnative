@@ -56,6 +56,11 @@ struct SettingsForm: View {
 
             Section {
                 LabeledContent {
+                    Text(verbatim: AppModel.version).foregroundStyle(Wii.muted)
+                } label: {
+                    WiiRowLabel("Version")
+                }
+                LabeledContent {
                     Text(verbatim: "NXPD \(Wire.version)").foregroundStyle(Wii.muted)
                 } label: {
                     WiiRowLabel("Protocol")

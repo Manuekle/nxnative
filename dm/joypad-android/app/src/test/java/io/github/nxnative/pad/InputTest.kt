@@ -4,6 +4,8 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import io.github.nxnative.pad.input.Buzz
 import io.github.nxnative.pad.input.BuzzPlanner
+import io.github.nxnative.pad.input.CompassRate
+import io.github.nxnative.pad.input.GyroRest
 import io.github.nxnative.pad.input.MotionProbe
 import io.github.nxnative.pad.input.MotionSource
 import io.github.nxnative.pad.input.TiltRate
@@ -180,12 +182,27 @@ class InputTest {
         assertNull(p.next(0.0, 0.0, 0.0, 26))
         assertEquals(46L, p.wakeAt)
         assertEquals(Buzz.Off, p.next(0.0, 0.0, 0.0, 46))
-        // Over nothing it ends by itself, and the motor is told once
+        // Over nothing it ends by itself: the motor is told once, and never to stop
         assertEquals(Buzz.On(0.0, 0.8, 20), p.next(0.0, 0.8, 0.9, 100))
-        assertEquals(120L, p.wakeAt)
-        assertEquals(Buzz.Off, p.next(0.0, 0.0, 0.0, 120))
-        assertNull(p.next(0.0, 0.0, 0.0, 140))
+        assertNull(p.wakeAt)
+        for (t in 101L..200L) assertNull(p.next(0.0, 0.0, 0.0, t))
+        // A faint buzz right after it starts at once, not when the last command is old
+        assertEquals(Buzz.On(0.0, 0.8, 20), p.next(0.0, 0.8, 0.9, 300))
+        assertNull(p.next(0.025, 0.0, 0.0, 310))
+        assertEquals(320L, p.wakeAt)
+        assertEquals(Buzz.On(0.025), p.next(0.025, 0.0, 0.0, 320))
         assertEquals(Buzz.Click(0.8), BuzzPlanner(clicks = true).next(0.0, 0.8, 0.9, 0))
+    }
+
+    /** A motor that is only on or off: a knock is as hard as it is long, and the plan knows how long that is. */
+    @Test fun knockOfAMotorWithoutLevels() {
+        fun knock(hit: Double, sharpness: Double) = (BuzzPlanner(clicks = false, levels = false).next(0.0, hit, sharpness, 0) as Buzz.On).hitMs
+        assertEquals(listOf(26, 42), listOf(knock(0.35, 0.8), knock(1.0, 0.8)))   // a key press, a full hit
+        assertEquals(listOf(41, 64), listOf(knock(0.35, 0.2), knock(1.0, 0.2)))
+        val p = BuzzPlanner(clicks = false, levels = false)
+        p.next(0.5, 1.0, 0.2, 0)
+        assertNull(p.next(0.0, 0.0, 0.0, 60))
+        assertEquals(Buzz.Off, p.next(0.0, 0.0, 0.0, 64))
     }
 
     /** A phone without a gyroscope, held leaning back and turned 40 degrees like a wheel in 0.3 s. */
@@ -201,7 +218,6 @@ class InputTest {
                 rate.next(Vec3((0.8 * sin(a)).toFloat() + hiss() + jolt, (-0.8 * cos(a)).toFloat() + hiss(), -0.6f + hiss()), 1_000_000_000L + n * 10_000_000L)
             }
         }
-        fun size(v: Vec3) = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
         val still = run({ 0.0 })
         assertTrue("at rest " + still.maxOf(::size), still.maxOf(::size) < dead)
         // Clockwise is a negative turn about the axis out of the screen, as a gyroscope has it. What can be told of it is the part
@@ -215,6 +231,94 @@ class InputTest {
         val rate = TiltRate()
         rate.next(Vec3(0f, -1f, 0f), 1_000_000_000L)
         assertEquals(Vec3(), rate.next(Vec3(1f, 0f, 0f), 9_000_000_000L))
+    }
+
+    private fun size(v: Vec3) = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+
+    /**
+     * A phone without a gyroscope but with a compass, held leaning back 37 degrees. The world: z up, the field 25 microtesla to the north
+     * and 40 down; [yaw] turns the phone about the upright, [pitch] about its own x.
+     */
+    @Test fun compassTellsTheTurnToTheSides() {
+        val noise = java.util.Random(2)
+        fun run(yaw: (Double) -> Double, pitch: (Double) -> Double = { 0.0 }, swing: Boolean = false): List<Vec3> {
+            val tilt = TiltRate()
+            val compass = CompassRate()
+            return List(300) { n ->
+                val time = 1_000_000_000L + n * 10_000_000L
+                val a = yaw(n * 0.01)
+                val b = Math.toRadians(53.0) + pitch(n * 0.01)
+                /** A direction of the world as the phone sees it: turned back by the yaw, then by the lean. */
+                fun seen(x: Double, y: Double, z: Double): DoubleArray {
+                    val x1 = x * cos(a) + y * sin(a)
+                    val y1 = -x * sin(a) + y * cos(a)
+                    return doubleArrayOf(x1, y1 * cos(b) + z * sin(b), -y1 * sin(b) + z * cos(b))
+                }
+                fun hiss(size: Double) = noise.nextGaussian() * size
+                val (ax, ay, az) = seen(0.0, 0.0, -1.0)
+                val pull = if (swing && n in 150..180) 2.5 else 0.0
+                val acc = Vec3((ax + hiss(0.004) + pull).toFloat(), (ay + hiss(0.004)).toFloat(), (az + hiss(0.004)).toFloat())
+                val tilted = tilt.next(acc, time)
+                val (mx, my, mz) = seen(0.0, 25.0, -40.0)
+                compass.next(Vec3((mx + hiss(0.4)).toFloat(), (my + hiss(0.4)).toFloat(), (mz + hiss(0.4)).toFloat()), tilt.down, time)
+                tilted + compass.about(tilt.down, time)
+            }
+        }
+        // The upright in the phone's frame, which the turn is about
+        fun about(v: Vec3) = v.y * sin(Math.toRadians(53.0)) + v.z * cos(Math.toRadians(53.0))
+        val still = run({ 0.0 })
+        assertTrue("at rest " + still.maxOf(::size), still.maxOf(::size) < 0.12)
+        assertEquals("no drift", 0.0, still.sumOf { about(it) * 0.01 }, 0.02)
+        // 60 degrees to the left in half a second is a positive turn about the upright, as a gyroscope has it, and it stays there
+        val left = run({ t -> Math.toRadians(60.0) * ((t - 1.0) / 0.5).coerceIn(0.0, 1.0) })
+        assertEquals(Math.toRadians(60.0), left.sumOf { about(it) * 0.01 }, 0.06)
+        assertEquals("most of it 0.2 s after the hand", 1.0, left.take(170).sumOf { about(it) * 0.01 } / Math.toRadians(60.0), 0.15)
+        assertTrue(left.drop(240).maxOf(::size) < 0.12)
+        // A tilt is the accelerometer's alone, and a swing no turn
+        val nod = run({ 0.0 }, pitch = { t -> Math.toRadians(-40.0) * ((t - 1.0) / 0.3).coerceIn(0.0, 1.0) })
+        assertEquals(Math.toRadians(-40.0), nod.sumOf { it.x * 0.01 }, 0.06)
+        assertEquals(0.0, nod.sumOf { it.y * 0.01 }, 0.08)
+        assertEquals(0.0, nod.sumOf { it.z * 0.01 }, 0.08)
+        assertTrue(run({ 0.0 }, swing = true).drop(150).maxOf(::size) < 0.12)
+        // Nothing to go by: no compass sample for a while, or a field that is a magnet's
+        val far = CompassRate()
+        for (n in 1L..100L) far.next(Vec3(0f, 25f * cos(n * 0.05).toFloat(), 25f * sin(n * 0.05).toFloat()), Vec3(-1f, 0f, 0f), n * 10_000_000L)
+        assertTrue(size(far.about(Vec3(-1f, 0f, 0f), 1_010_000_000L)) > 4)
+        assertEquals(Vec3(), far.about(Vec3(-1f, 0f, 0f), 2_000_000_000L))
+    }
+
+    @Test fun gyroOffsetIsLearnedAtRest() {
+        val offset = Vec3(0.03f, -0.05f, 0.02f)   // 1.7, -2.9 and 1.1 degrees a second
+        val noise = java.util.Random(3)
+        fun hiss(size: Double) = (noise.nextGaussian() * size).toFloat()
+        class Phone(var error: Vec3) {
+            val rest = GyroRest()
+            var time = 1_000_000_000L
+            /** [seconds] of the phone turning at [turn], and what the last sample came out as; [hand]: the tremor of one that holds it. */
+            fun run(seconds: Double, turn: Vec3 = Vec3(), hand: Double = 0.0): Vec3 {
+                var out = Vec3()
+                repeat((seconds * 100).toInt()) { n ->
+                    time += 10_000_000
+                    val shake = (hand * sin(n * 0.5)).toFloat()
+                    out = rest.next(Vec3(hiss(0.003), hiss(0.003), -1f + hiss(0.003)), turn + error + Vec3(shake + hiss(0.002), hiss(0.002), hiss(0.002)), time)
+                }
+                return out
+            }
+        }
+        val phone = Phone(offset)
+        assertTrue(size(phone.run(1.5)) > 0.04)   // one still second may be a slow turn
+        assertTrue(size(phone.run(1.8)) < 0.01)
+        // From then on a turn is what it is, also a slow one that goes on as steadily as no hand does
+        val turned = phone.run(2.0, Vec3(0f, 1f, 0f))
+        assertEquals(1f, turned.y, 0.01f)
+        assertEquals(-0.035f, phone.run(5.0, Vec3(0f, -0.035f, 0f)).y, 0.01f)
+        assertTrue(size(phone.run(5.0)) < 0.01)
+        // A hand's tremor is no rest, and nothing is learned from it
+        assertTrue(size(Phone(offset).run(6.0, hand = 0.05)) > 0.03)
+        // The phone's own correction came in meanwhile: the old offset goes, in three still seconds
+        phone.error = Vec3()
+        assertTrue(size(phone.run(0.5)) > 0.04)
+        assertTrue(size(phone.run(4.5)) < 0.01)
     }
 
     @Test fun motionTestSeesTheMovements() {

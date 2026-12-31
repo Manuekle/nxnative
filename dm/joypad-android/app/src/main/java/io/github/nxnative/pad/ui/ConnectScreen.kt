@@ -54,7 +54,8 @@ fun ConnectScreen(model: AppModel, pages: Pages) = Box(Modifier.fillMaxSize()) {
     WiiStripes()
     Column {
         Box(Modifier.fillMaxWidth().shade(androidx.compose.ui.graphics.RectangleShape, Wii.shadow.copy(alpha = 0.08f), 8.dp, 4.dp).background(vertical(Color.White, hex(0xF2F4F6)))) {
-            Row(Modifier.fillMaxWidth().safeArea().padding(horizontal = 22.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp, Alignment.End)) {
+            Row(Modifier.fillMaxWidth().safeArea().padding(horizontal = 22.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Label("NX Pad ${model.updates.version}", 15.sp, Wii.muted, Modifier.weight(1f), wii = true, lines = 1)
                 WiiButton(tr("Pair a Mac"), model::openPairing, icon = Icon.LINK)
                 WiiButton(tr("Settings"), { pages.open(Page.Settings) }, icon = Icon.GEAR)
             }

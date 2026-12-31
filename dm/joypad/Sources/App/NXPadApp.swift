@@ -25,7 +25,8 @@ struct NXPadApp: App {
     }
 }
 
-/// Which way the screen may turn: sideways, but for an upright Joy-Con, which stands up.
+/// Which way the screen may turn: sideways, but for an upright Joy-Con, which stands up, and not at all while the player holds the
+/// controller (AppModel.steady).
 final class AppDelegate: NSObject, UIApplicationDelegate {
     private static var turns: UIInterfaceOrientationMask = .landscape
 
@@ -33,8 +34,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         Self.turns
     }
 
-    static func stand(_ upright: Bool) {
-        let new: UIInterfaceOrientationMask = upright ? .portrait : .landscape
+    static func stand(_ upright: Bool, steady: Bool) {
+        let now = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.effectiveGeometry.interfaceOrientation
+        let new: UIInterfaceOrientationMask = switch now {
+        case _ where upright: .portrait
+        case .landscapeLeft where steady: .landscapeLeft
+        case .landscapeRight where steady: .landscapeRight
+        default: .landscape   // it may turn, or has yet to lie down
+        }
         guard new != turns else { return }
         turns = new
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
@@ -65,9 +72,13 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .background(OrientationReader { model.setOrientation($0) })
+        .background(OrientationReader {
+            model.setOrientation($0)
+            AppDelegate.stand(model.upright, steady: model.steady)
+        })
         .animation(.easeInOut(duration: 0.2), value: model.screen)
-        .onChange(of: model.upright) { _, upright in AppDelegate.stand(upright) }
+        .onChange(of: model.upright) { _, upright in AppDelegate.stand(upright, steady: model.steady) }
+        .onChange(of: model.steady) { _, steady in AppDelegate.stand(model.upright, steady: steady) }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onChange(of: scenePhase) { _, phase in

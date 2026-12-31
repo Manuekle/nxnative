@@ -915,6 +915,17 @@
         }
       }
     },
+    "If the aim drifts by itself, lay the phone down for a few seconds: NX Pad learns the gyroscope's error and takes it off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la mira se mueve sola, deja el teléfono quieto sobre la mesa unos segundos: NX Pad aprende el error del giroscopio y lo quita."
+          }
+        }
+      }
+    },
     "In its menu bar: Controllers > Pair Phone… (⌘⇧N)." : {
       "localizations" : {
         "es" : {
@@ -2519,6 +2530,17 @@
         }
       }
     },
+    "This phone has no gyroscope. Tilting and shaking work, and aiming to the sides goes by the compass: a little late, and not near a magnet or a speaker." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono no tiene giroscopio. Inclinar y agitar funcionan, y apuntar hacia los lados va con la brújula: llega un poco tarde, y falla cerca de un imán o un altavoz."
+          }
+        }
+      }
+    },
     "This phone has no gyroscope. Tilting and shaking work, but aiming to the sides does not." : {
       "localizations" : {
         "es" : {
@@ -2705,7 +2727,6 @@
       }
     },
     "Version" : {
-      "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2932,6 +2953,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "se bloquea"
+          }
+        }
+      }
+    },
+    "no gyroscope: turns come from the compass" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin giroscopio: los giros salen de la brújula"
           }
         }
       }

@@ -22,6 +22,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** What the phone's one motor does next. */
 sealed interface Buzz {
@@ -34,9 +35,10 @@ sealed interface Buzz {
 
 /**
  * Turns the mixer's stream into few commands: Android starts a vibration anew with every one, and a motor restarted 60 times a second
- * only rattles. So the level changes at most every [EVERY_MS], small changes wait, and a knock is never cut short.
+ * only rattles. So the level changes at most every [EVERY_MS], small changes wait, and a knock is never cut short. [levels]: the
+ * motor's strength can be set; without it a knock is as hard as it is long.
  */
-class BuzzPlanner(private val clicks: Boolean) {
+class BuzzPlanner(private val clicks: Boolean, private val levels: Boolean = true) {
     private var level = 0.0        // what the motor was last told, 0 for off
     private var since = -1_000_000L
     private var knockUntil = -1_000_000L
@@ -47,21 +49,14 @@ class BuzzPlanner(private val clicks: Boolean) {
     fun next(wanted: Double, hit: Double, sharpness: Double, now: Long): Buzz? {
         wakeAt = null
         if (hit > 0) {
-            val ms = if (sharpness >= 0.5) 20 else 36   // a low, dull hit lasts longer
+            val sharp = sharpness >= 0.5   // a low, dull hit lasts longer
+            // A motor that is only on or off is a weight that has to get going first: what a driven one does in 20 ms is not felt there
+            val ms = if (levels) (if (sharp) 20 else 36) else (if (sharp) 18 + 24 * hit else 28 + 36 * hit).roundToInt()
             knockUntil = now + ms
             since = now
-            if (wanted <= 0 && clicks && sharpness >= 0.5) {
-                level = 0.0
-                return Buzz.Click(hit)
-            }
             level = max(wanted, 0.0)
-            // Over nothing it has to be told to stop, once the knock is through
-            if (level == 0.0) {
-                level = KNOCKING
-                wakeAt = knockUntil
-                return Buzz.On(0.0, hit, ms)
-            }
-            return Buzz.On(level, hit, ms)
+            // Over nothing it ends by itself: told to stop as it should end, a motor that started late lost the rest of it
+            return if (level == 0.0 && clicks && sharp) Buzz.Click(hit) else Buzz.On(level, hit, ms)
         }
         if (now < knockUntil) {
             if (wanted != level) wakeAt = knockUntil
@@ -74,7 +69,7 @@ class BuzzPlanner(private val clicks: Boolean) {
         }
         val change = abs(wanted - level)
         val due = since + if (change > BIG) EVERY_MS / 2 else EVERY_MS
-        if (change > SMALL || level == KNOCKING) {
+        if (change > SMALL || level == 0.0) {
             if (now < due && level > 0) {
                 wakeAt = due
                 return null
@@ -99,7 +94,6 @@ class BuzzPlanner(private val clicks: Boolean) {
         const val AGAIN_MS = 700L
         private const val SMALL = 0.03
         private const val BIG = 0.2
-        private const val KNOCKING = -1.0
     }
 }
 
@@ -137,12 +131,13 @@ class RumblePlayer(context: Context) {
     private val clicks = Build.VERSION.SDK_INT >= 30 && vibrator?.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK) == true
 
     private val queue = Executors.newSingleThreadScheduledExecutor { Thread(it, "nxpad.rumble").apply { priority = Thread.MAX_PRIORITY; isDaemon = true } }
-    private val planner = BuzzPlanner(clicks)
+    private val planner = BuzzPlanner(clicks, levels)
     private val mixer = RumbleMixer()
     private var enabled = true
     private var mode = PadMode.PAIR
     private var last = RumbleMixer.Output()
     private var wake: ScheduledFuture<*>? = null
+    /** The vibration test's sample while it plays: the game's own rumble waits, or each would cut the other off. */
     private var sample: ScheduledFuture<*>? = null
 
     fun configure(enabled: Boolean, strength: Double, tuning: RumbleTuning) = queue.execute {
@@ -154,7 +149,7 @@ class RumblePlayer(context: Context) {
 
     fun setMode(new: PadMode) = queue.execute { mode = new }
 
-    fun play(motors: List<Vibration>) = queue.execute { if (enabled) render(mixer.mix(motors, mode, SystemClock.elapsedRealtimeNanos() / 1e9)) }
+    fun play(motors: List<Vibration>) = queue.execute { if (enabled && sample == null) render(mixer.mix(motors, mode, SystemClock.elapsedRealtimeNanos() / 1e9)) }
 
     /** A key went down: a light tick, over whatever the game plays (Android's own key click would cut that off). */
     fun press() = queue.execute { render(last.copy(hit = 0.35, hitSharpness = 0.8), keep = true) }
@@ -165,13 +160,13 @@ class RumblePlayer(context: Context) {
         sample = queue.scheduleAtFixedRate({   // as often as a host sends
             val now = SystemClock.elapsedRealtimeNanos()
             val motors = s.motors((now - start) / 1e9)
-            if (motors == null) sample?.cancel(false)
+            if (motors == null) endSample()
             render(mixer.mix(List(2) { motors ?: Vibration() }, PadMode.PAIR, now / 1e9))
         }, 0, 15, TimeUnit.MILLISECONDS)
     }
 
     fun stop() = queue.execute {
-        sample?.cancel(false)
+        endSample()
         wake?.cancel(false)
         mixer.reset()
         planner.reset()
@@ -180,6 +175,11 @@ class RumblePlayer(context: Context) {
     }
 
     // Private
+
+    private fun endSample() {
+        sample?.cancel(false)
+        sample = null
+    }
 
     /** [keep]: [out] is not the game's, which goes on as it was. */
     private fun render(out: RumbleMixer.Output, keep: Boolean = false) {
@@ -216,11 +216,15 @@ class RumblePlayer(context: Context) {
         return VibrationEffect.createWaveform(longArrayOf(b.hitMs.toLong(), 12, BuzzPlanner.LASTS_MS), intArrayOf(amplitude(max(b.hit, b.level)), amplitude(b.level) / 3, amplitude(b.level)), -1)
     }
 
+    /**
+     * For a motor that is only on or off: what it shakes with grows with the square of its speed, and its speed with the share of the
+     * time it is on.
+     */
     private fun pulses(b: Buzz.On): VibrationEffect {
         val timings = mutableListOf(0L)
-        if (b.hit > 0) timings += listOf((b.hitMs * (0.6 + 0.6 * b.hit)).toLong(), 14L)
+        if (b.hit > 0) timings += listOf(b.hitMs.toLong(), 14L)
         if (b.level > 0) {
-            val on = (b.level * 40).roundToInt().coerceIn(9, 40).toLong()   // a motor needs a moment to turn at all
+            val on = (sqrt(b.level) * 40).roundToInt().coerceIn(12, 40).toLong()   // a motor needs a moment to turn at all
             if (on >= 34) timings += BuzzPlanner.LASTS_MS else repeat((BuzzPlanner.LASTS_MS / 40).toInt()) { timings += listOf(on, 40 - on) }
         }
         return VibrationEffect.createWaveform(timings.toLongArray(), -1)

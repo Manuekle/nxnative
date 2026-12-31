@@ -144,8 +144,11 @@ fun ControllerGroups(model: AppModel, pages: Pages, scope: ProfileScope) {
 }
 
 /** What a phone without a gyroscope cannot do, said where motion is chosen. */
-fun noGyroNote(model: AppModel) =
-    if (model.motion.isAvailable && !model.motion.hasGyro) listOf(tr("This phone has no gyroscope. Tilting and shaking work, but aiming to the sides does not.")) else emptyList()
+fun noGyroNote(model: AppModel) = when {
+    !model.motion.isAvailable || model.motion.hasGyro -> emptyList()
+    model.motion.hasCompass -> listOf(tr("This phone has no gyroscope. Tilting and shaking work, and aiming to the sides goes by the compass: a little late, and not near a magnet or a speaker."))
+    else -> listOf(tr("This phone has no gyroscope. Tilting and shaking work, but aiming to the sides does not."))
+}
 
 /** Four buzzes to feel the vibration settings with. */
 @Composable
