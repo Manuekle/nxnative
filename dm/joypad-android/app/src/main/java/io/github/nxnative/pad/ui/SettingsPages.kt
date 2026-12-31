@@ -92,6 +92,8 @@ fun SettingsPage(model: AppModel, pages: Pages) = Form {
     }
     ControllerGroups(model, pages, ProfileScope.General)
     Group(tr("About")) {
+        ValueRow(tr("Version"), model.updates.version)
+        if (model.updates.published) ActionRow(model.updates.release?.let { tr("Update to NX Pad %@", it.version) } ?: tr("Look for updates"), color = Wii.blueText) { model.updates.look(asks = true) }
         ValueRow(tr("Protocol"), "NXPD ${Wire.VERSION}")
         ValueRow(tr("Port"), "${Wire.DEFAULT_PORT}")
     }

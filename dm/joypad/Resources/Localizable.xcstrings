@@ -37,6 +37,17 @@
         }
       }
     },
+    "%@ is the latest version." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La %@ es la última versión."
+          }
+        }
+      }
+    },
     "%@ was not found" : {
       "localizations" : {
         "es" : {
@@ -327,6 +338,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Siempre"
+          }
+        }
+      }
+    },
+    "Android asks you first. If it says NX Pad may not install apps, allow it in the settings it opens and come back." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android te pregunta antes. Si dice que NX Pad no puede instalar apps, permítelo en los ajustes que abre y vuelve."
           }
         }
       }
@@ -672,6 +694,17 @@
         }
       }
     },
+    "Downloading NX Pad %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando NX Pad %@…"
+          }
+        }
+      }
+    },
     "Each game has its controller: NX Pad's for it, the default one or your own. What follows is the default one." : {
       "localizations" : {
         "es" : {
@@ -892,6 +925,17 @@
         }
       }
     },
+    "Install" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar"
+          }
+        }
+      }
+    },
     "It keeps a button pressed without your finger, such as the one that accelerates. With a button picked here, one tap locks it and another lets it go. With The one I press: hold a button and tap the lock, or tap the lock and then the button. A tap on the locked button lets it go too." : {
       "localizations" : {
         "es" : {
@@ -1032,12 +1076,34 @@
         }
       }
     },
+    "Look for updates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar actualizaciones"
+          }
+        }
+      }
+    },
     "Looking for games on this network…" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscando juegos en esta red…"
+          }
+        }
+      }
+    },
+    "Looking for updates…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando actualizaciones…"
           }
         }
       }
@@ -1212,6 +1278,39 @@
         }
       }
     },
+    "NX Pad %@ is out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya salió NX Pad %@"
+          }
+        }
+      }
+    },
+    "NX Pad %@ is ready to install" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NX Pad %@ lista para instalar"
+          }
+        }
+      }
+    },
+    "NX Pad is up to date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NX Pad está al día"
+          }
+        }
+      }
+    },
     "NX Pad may not use the camera. Type the numbers, or allow it in Settings." : {
       "localizations" : {
         "es" : {
@@ -1360,6 +1459,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin conexión"
+          }
+        }
+      }
+    },
+    "Not now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
           }
         }
       }
@@ -2184,6 +2294,28 @@
         }
       }
     },
+    "The download did not arrive whole." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga no llegó completa."
+          }
+        }
+      }
+    },
+    "The download page did not answer. Check that the phone is on the internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La página de descarga no respondió. Revisa que el teléfono tenga internet."
+          }
+        }
+      }
+    },
     "The game closed" : {
       "localizations" : {
         "es" : {
@@ -2304,6 +2436,17 @@
         }
       }
     },
+    "The update did not work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo actualizar"
+          }
+        }
+      }
+    },
     "This Mac does not know this phone (any more). Pair it again with the code the Mac shows." : {
       "localizations" : {
         "es" : {
@@ -2355,6 +2498,17 @@
         }
       }
     },
+    "This phone did not open its installer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono no abrió su instalador."
+          }
+        }
+      }
+    },
     "This phone has no gyroscope. Tilting and shaking work, but aiming to the sides does not." : {
       "localizations" : {
         "es" : {
@@ -2402,6 +2556,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inclinar a la derecha"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
           }
         }
       }
@@ -2497,12 +2662,45 @@
         }
       }
     },
+    "Update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar"
+          }
+        }
+      }
+    },
+    "Update to NX Pad %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar a NX Pad %@"
+          }
+        }
+      }
+    },
     "Upright, with the phone standing up" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En vertical, con el teléfono de pie"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión"
           }
         }
       }
@@ -2683,6 +2881,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puedes cambiarlo cuando quieras con el engranaje del mando."
+          }
+        }
+      }
+    },
+    "You have %@. The update is %@ MB and keeps your settings and your paired Macs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes la %@. La actualización pesa %@ MB y conserva tus ajustes y tus Macs vinculados."
           }
         }
       }

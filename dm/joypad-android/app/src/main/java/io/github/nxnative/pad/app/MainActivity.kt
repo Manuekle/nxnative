@@ -28,6 +28,7 @@ import io.github.nxnative.pad.ui.Pages
 import io.github.nxnative.pad.ui.PagesView
 import io.github.nxnative.pad.ui.PairScreen
 import io.github.nxnative.pad.ui.ProfileChooser
+import io.github.nxnative.pad.ui.UpdateView
 
 /** The app's one window: landscape, or standing up for an upright Joy-Con, without the system's bars. The state is AppModel's, which outlives it. */
 class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         getSystemService(DisplayManager::class.java).registerDisplayListener(this, null)
         turned()
         app.model.setVisible(true)
+        app.model.updates.look()
         app.phone.setFastWifi(app.model.screen == AppModel.Screen.CONTROLLER)
     }
 
@@ -109,7 +111,10 @@ fun RootView(model: AppModel, onPlaying: (Boolean) -> Unit = {}, onStand: (Boole
         var last = model.screen
         snapshotFlow { model.screen }.collect {
             onPlaying(it == AppModel.Screen.CONTROLLER)
-            if (it != last) pages.close()   // a game joined by itself, or the last one closed
+            if (it != last) {   // a game joined by itself, or the last one closed
+                pages.close()
+                model.updates.stepBack()
+            }
             last = it
         }
     }
@@ -122,4 +127,6 @@ fun RootView(model: AppModel, onPlaying: (Boolean) -> Unit = {}, onStand: (Boole
     model.choosing?.takeIf { model.screen == AppModel.Screen.CONTROLLER }?.let { ProfileChooser(model, pages, it) }
     PagesView(model, pages)
     if (model.showPairing) PairScreen(model)
+    val free = model.screen == AppModel.Screen.CONNECT && pages.stack.isEmpty() && pages.question == null && !model.showPairing
+    if (model.updates.run { wanted && (asked || free) }) UpdateView(model.updates)
 }

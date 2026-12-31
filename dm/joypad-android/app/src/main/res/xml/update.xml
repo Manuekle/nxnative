@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android's installer may read of this app: the update it downloaded (app/Updates.kt). -->
+<paths><cache-path name="update" path="update/" /></paths>

@@ -84,7 +84,7 @@ sealed interface PairState {
 }
 
 /** The app's state: which screen shows, the games the phone is linked to, pairing, and what the fingers press. Main thread only. */
-class AppModel(context: Context, private val phone: Phone) {
+class AppModel(context: Context, private val phone: Phone, val updates: Updates = Updates(context)) {
     enum class Screen { CONNECT, CONTROLLER }
 
     var screen by mutableStateOf(Screen.CONNECT)

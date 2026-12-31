@@ -153,42 +153,46 @@ private fun PageFrame(pages: Pages, title: String, content: @Composable () -> Un
     }
 }
 
-/** A question over everything; a touch beside it is a no. */
+/** A panel over everything; back closes it, and a touch beside it too when [touchCloses]. */
 @Composable
-private fun QuestionView(q: Pages.Question, onClose: () -> Unit) {
+fun OverPanel(onClose: () -> Unit, touchCloses: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize(), Alignment.Center) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(null, null, onClick = onClose))   // beside the panel, not around it: a screen reader would read all of it as one button
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(null, null, onClick = { if (touchCloses) onClose() }))   // beside the panel, not around it: a screen reader would read all of it as one button
         WiiPanel(Modifier.widthIn(max = 420.dp).padding(16.dp).pointerInput(Unit) { detectTapGestures {} }, radius = 22.dp) {
-            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-                Label(q.title, 16.sp, Wii.textStrong, wii = true, align = TextAlign.Center)
-                when (q) {
-                    is Pages.Question.Ask -> {
-                        if (q.message != null) Label(q.message, 13.sp, Wii.muted, align = TextAlign.Center)
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WiiButton(tr("Cancel"), onClose)
-                            WiiButton(q.button, { onClose(); q.onYes() }, kind = ButtonKind.DANGER)
-                        }
-                    }
-                    is Pages.Question.Either -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        WiiButton(q.first, { onClose(); q.onFirst() }, kind = ButtonKind.PRIMARY)
-                        WiiButton(q.second, { onClose(); q.onSecond() }, kind = ButtonKind.DANGER)
-                    }
-                    is Pages.Question.Pick -> Choices(260.dp) {
-                        for ((id, name) in q.options) Choice(name, id == q.selected, Modifier.selectable(id == q.selected, role = Role.RadioButton) { onClose(); q.onPick(id) })
-                    }
-                    is Pages.Question.PickSome -> {
-                        var picked by remember(q) { mutableStateOf(q.selected) }
-                        Choices(210.dp) {
-                            for ((id, name) in q.options) Choice(name, id in picked, Modifier.toggleable(id in picked, role = Role.Checkbox) { add ->
-                                picked = q.options.map { it.first }.filter { if (it == id) add else it in picked }
-                                q.onChange(picked)
-                            })
-                        }
-                        WiiButton(tr("Done"), onClose, kind = ButtonKind.PRIMARY)
-                    }
-                }
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally, content)
+        }
+    }
+}
+
+/** A question over everything; a touch beside it is a no. */
+@Composable
+private fun QuestionView(q: Pages.Question, onClose: () -> Unit) = OverPanel(onClose) {
+    Label(q.title, 16.sp, Wii.textStrong, wii = true, align = TextAlign.Center)
+    when (q) {
+        is Pages.Question.Ask -> {
+            if (q.message != null) Label(q.message, 13.sp, Wii.muted, align = TextAlign.Center)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                WiiButton(tr("Cancel"), onClose)
+                WiiButton(q.button, { onClose(); q.onYes() }, kind = ButtonKind.DANGER)
             }
+        }
+        is Pages.Question.Either -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            WiiButton(q.first, { onClose(); q.onFirst() }, kind = ButtonKind.PRIMARY)
+            WiiButton(q.second, { onClose(); q.onSecond() }, kind = ButtonKind.DANGER)
+        }
+        is Pages.Question.Pick -> Choices(260.dp) {
+            for ((id, name) in q.options) Choice(name, id == q.selected, Modifier.selectable(id == q.selected, role = Role.RadioButton) { onClose(); q.onPick(id) })
+        }
+        is Pages.Question.PickSome -> {
+            var picked by remember(q) { mutableStateOf(q.selected) }
+            Choices(210.dp) {
+                for ((id, name) in q.options) Choice(name, id in picked, Modifier.toggleable(id in picked, role = Role.Checkbox) { add ->
+                    picked = q.options.map { it.first }.filter { if (it == id) add else it in picked }
+                    q.onChange(picked)
+                })
+            }
+            WiiButton(tr("Done"), onClose, kind = ButtonKind.PRIMARY)
         }
     }
 }

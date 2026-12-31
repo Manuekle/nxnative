@@ -39,6 +39,7 @@ The app asks for the camera when you scan a QR code, and on an Android that guar
 - The motion: the accelerometer and the gyroscope at 100 samples a second, turned to match the way the screen is. Some cheap phones have no gyroscope (a Galaxy J6, for one): the app works out the tilting from the accelerometer (`TiltRate`), so steering follows the hand; a turn to the sides cannot be known.
 - Standing the phone up for an upright Joy-Con: the app asks Android for portrait and draws it in portrait, also with the rotation lock on.
 - The system's back and home gestures: the screen's edges are kept for the sticks as far as Android allows; a swipe from the edge shows the system bars first.
+- Updates: the app looks for a newer version by itself, when it opens and at most once an hour, in this repository's [releases](https://github.com/Manuekle/nxnative/releases) (`nx-pad-v<version>-android`), and says so on the games screen, never over a game. **Update** downloads the APK, checks its size and SHA-256, and opens Android's installer, which asks first; Settings > About > **Look for updates** does it at once. It sends GitHub nothing but the request. An app signed with a key of your own does not look: Android would not install the published APK over it. The first version that can do this is 0.6.5.
 - The keys of the paired Macs are sealed by the Android Keystore and left out of backups; the settings and the profiles are in them.
 
 ## Tests
@@ -47,11 +48,12 @@ The app asks for the camera when you scan a QR code, and on an Android that guar
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-They need no phone and no emulator. `ParityTest` holds the Kotlin code to [vectors.json](../joypad/profiles/vectors.json), which the iPhone app's code writes: after a change to the layout, the input or the protocol, change both apps and run `../joypad/tools/vectors.sh`. `LinkTest` pairs and plays with `pad_listen.py` over the Mac's own network. `InputTest` covers the fingers, the motor's commands, the motion test and the QR code. `ScreensTest` goes through the app as a player would and leaves a picture of every screen in `app/build/screens`, some in Spanish too. `WordsTest` checks that every text of the app has its Spanish.
+They need no phone and no emulator. `ParityTest` holds the Kotlin code to [vectors.json](../joypad/profiles/vectors.json), which the iPhone app's code writes: after a change to the layout, the input or the protocol, change both apps and run `../joypad/tools/vectors.sh`. `LinkTest` pairs and plays with `pad_listen.py` over the Mac's own network. `InputTest` covers the fingers, the motor's commands, the motion test and the QR code. `UpdatesTest` takes an update from the list of releases to the installer. `ScreensTest` goes through the app as a player would and leaves a picture of every screen in `app/build/screens`, some in Spanish too. `WordsTest` checks that every text of the app has its Spanish.
 
 ## Files
 
 - `app/src/main/java/io/github/nxnative/pad`: the folders are the iPhone app's: `app` (the model, the phone's services), `link`, `model`, `input`, `layout`, `ui`. A file has its Swift counterpart's name where it has one.
 - `app/build.gradle.kts`: takes the version from the iPhone app's `project.yml`, and `games.json`, the Spanish words (`Localizable.xcstrings`) and the fonts from its folder.
+- `app/Updates.kt`: the updates. It takes the release's tag, the asset's name (`NX-Pad-<version>-android.apk`) and the digest GitHub gives for it, and only on an app signed with the published key, whose certificate it names: a release named otherwise is not offered.
 - `model/Words.kt`: `tr("English text")` says it in the phone's language.
 - `ui/Icons.kt`: shapes from Google's Material icons (Apache License 2.0). The app's icon is the iPhone app's: Nintendo's mark, fine on your own phone, not for an app published to others.

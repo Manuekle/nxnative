@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The low-latency Wi-Fi lock -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The app's own updates, from its download page: Android's installer asks each time (app/Updates.kt) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- The Mac's QR code -->
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -50,5 +52,13 @@
                 <data android:scheme="nxpad" android:host="pair" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update" />
+        </provider>
     </application>
 </manifest>
