@@ -8,7 +8,17 @@ NX Packer is a Mac app for building an nxnative game as a Mac app or an unsigned
 2. Download **Source code (zip)** from the same release and unzip it. Set up the [packing prerequisites](../../../README.md#build-from-the-command-line), including Xcode, its Metal toolchain, and Python with the build dependencies.
 3. Open **NX Packer**, choose **Build Tools**, and select the unzipped nxnative folder. If you installed the Python dependencies into a virtual environment, select its `bin/python3` there too.
 
+NX Packer 0.1.0 froze on opening, with no window, once it was out of the source folder. Replace it with 0.1.1 or later, and unzip that release's source too.
+
 The app is signed ad hoc and comes without Apple notarization. For first-launch prompts, see [Apple's guidance for opening downloaded apps](https://support.apple.com/en-us/102445).
+
+## Updates
+
+NX Packer looks at this repository's [releases](https://github.com/Manuekle/nxnative/releases) (`nx-packer-v<version>`) when it opens, and says so in its window when a newer version is out. **NX Packer > Check for Updates…** looks at once.
+
+**Update** downloads the disk image, checks its size and the SHA-256 GitHub gives for it, puts the new app in this one's place and opens it again. If the folder in **Build Tools** is a release's unzipped source, the new version's source is unpacked beside it and selected; the earlier folder stays, with a virtual environment you made in it. A git checkout is left alone: pull it yourself. If this copy cannot be replaced from inside, as in a folder that takes an administrator, the disk image is saved in Downloads and opened instead.
+
+It sends GitHub nothing but the requests. The first version that can do this is 0.1.1.
 
 ## Build a game
 
@@ -18,7 +28,7 @@ The app is signed ad hoc and comes without Apple notarization. For first-launch 
 4. Choose **iPhone & iPad** or **Mac**. Use **Save to** to choose an output path, or leave it at the game folder. For Switch 2 games choose **Mac**.
 5. Select **Build Game**. The window shows the current stage and its progress, with details in **Build Log**. **Cancel** asks the packer to stop. Use **Show in Finder** when the build finishes.
 
-iPhone and iPad builds are unsigned. See [Install](../../../README.md#install) for sideloading. The packer keeps reusable build files and its full stage logs under the game's build folder.
+iPhone and iPad builds are unsigned. See [Install](../../../README.md#install) for sideloading. A Mac game built with this source takes [NX Pad](../../joypad/README.md) phones as controllers. The packer keeps reusable build files and its full stage logs under the game's build folder.
 
 ## Build NX Packer
 

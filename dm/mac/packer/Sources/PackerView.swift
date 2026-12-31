@@ -6,6 +6,7 @@ struct PackerView: View {
     private static let packageExtensions = ["nsp", "xci", "nsz", "xcz"]
 
     @EnvironmentObject private var build: BuildSession
+    @EnvironmentObject private var updates: Updates
     @AppStorage("checkoutPath") private var checkoutPath = ""
     @AppStorage("pythonPath") private var pythonPath = ""
     @State private var game: URL?
@@ -36,7 +37,7 @@ struct PackerView: View {
     }
 
     private var canBuild: Bool {
-        !build.active && checkout != nil && python != nil && game != nil && (!needsKeys || keys != nil)
+        !build.active && !updates.installing && checkout != nil && python != nil && game != nil && (!needsKeys || keys != nil)
     }
 
     var body: some View {
@@ -44,6 +45,7 @@ struct PackerView: View {
             header
             ScrollView {
                 VStack(spacing: 18) {
+                    if updates.shown { UpdatePanel(checkout: checkout, busy: build.active) }
                     HStack(alignment: .top, spacing: 18) {
                         inputs.frame(maxWidth: .infinity)
                         destination.frame(maxWidth: .infinity)
@@ -68,7 +70,10 @@ struct PackerView: View {
                 .frame(width: 47, height: 47)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                WiiHeading("NX Packer", size: 26)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    WiiHeading("NX Packer", size: 26)
+                    Text(verbatim: updates.version).font(AppFont.wii(15)).foregroundStyle(Wii.muted)
+                }
                 Text("Build a game for your Mac, iPhone, or iPad.")
                     .foregroundStyle(Wii.muted)
             }

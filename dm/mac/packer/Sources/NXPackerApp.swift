@@ -9,12 +9,16 @@ struct NXPackerApp: App {
         Window("NX Packer", id: "packer") {
             PackerView()
                 .environmentObject(delegate.build)
+                .environmentObject(delegate.updates)
                 .preferredColorScheme(.light)
                 .frame(minWidth: 800, minHeight: 550)
         }
         .defaultSize(width: 950, height: 640)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { delegate.updates.look(asked: true) }
+            }
         }
     }
 }
@@ -22,9 +26,11 @@ struct NXPackerApp: App {
 @MainActor
 final class PackerDelegate: NSObject, NSApplicationDelegate {
     let build = BuildSession()
+    let updates = Updates()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppFont.registerBundled()
+        updates.look()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

@@ -39,9 +39,9 @@ enum BuildTools {
             if FileManager.default.isReadableFile(atPath: directory.appending(path: BuildRequest.script).path) {
                 return directory
             }
-            let parent = directory.deletingLastPathComponent()
-            guard parent.path != directory.path else { return nil }
-            directory = parent
+            // The app's own bundle URL never settles at "/": Foundation goes on with "/..", "/../.." and so on
+            guard directory.path != "/" else { return nil }
+            directory.deleteLastPathComponent()
         }
     }
 
